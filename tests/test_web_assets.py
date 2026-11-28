@@ -79,7 +79,7 @@ def test_the_palette_covers_the_essentials(name):
 
 def test_the_theme_is_stamped_before_the_stylesheet_loads():
     """Otherwise a pinned light page flashes dark on every reload."""
-    assert HTML.index("picframe3-theme") < HTML.index('href="style.css"')
+    assert HTML.index("picframe3-theme") < HTML.index('href="style.css')
     assert "documentElement.dataset.theme" in HTML
 
 
