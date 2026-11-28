@@ -154,6 +154,8 @@ if HAVE_FASTAPI:
 
         x: float | None = None
         y: float | None = None
+        #: Window size relative to the cover crop (1 = as is). Optional.
+        zoom: float | None = None
 
 
 # --------------------------------------------------------------------------
@@ -857,7 +859,7 @@ class HttpServer:
             nothing to undo), so this always returns the fresh row rather
             than an edit-style ``has_backup`` flag."""
             point = None if body.x is None or body.y is None else (body.x, body.y)
-            result = await self.app.set_focus_point(file_id, point)
+            result = await self.app.set_focus_point(file_id, point, body.zoom)
             if not result.get("ok"):
                 raise HTTPException(400, result.get("error") or "that didn't take")
             record = await _in_thread(self.app.library.get, file_id)
@@ -1420,6 +1422,7 @@ def _summary(record) -> dict:
         "orientation": record.orientation,
         "focus_x": record.focus_x,
         "focus_y": record.focus_y,
+        "focus_zoom": record.focus_zoom,
     }
 
 

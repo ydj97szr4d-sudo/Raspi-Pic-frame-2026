@@ -996,25 +996,45 @@ document.addEventListener("keydown", (e) => {
 
 /* -- recentre: a non-destructive alternative to Crop. Crop throws pixels
    away for good; Recentre just records, per photo, which part of it the
-   frame's own auto-fit cropping (whenever the photo doesn't match the
-   screen's shape) should keep on screen -- so it can be changed again
-   later, or reset, and the original file never moves. The frame below is
-   drawn at the screen's real aspect ratio and is draggable, not resizable:
-   its shape is fixed by the display, only its position over the photo is
-   the user's choice. Same default centering the backend falls back to when
-   no one has set a focus point -- see media.prepare.DEFAULT_COVER_CENTERING
-   -- so the frame starts where the photo would already be cropped. */
+   frame should show -- so it can be changed again later, or reset, and the
+   original file never moves. The box below is drawn at the screen's real
+   aspect ratio, like a PowerPoint picture's crop frame: drag it to move it,
+   drag a corner to make it bigger (zoom out -- where it passes the edge of
+   the photo the screen shows a blurred backdrop, nothing is cut off) or
+   smaller (zoom in). What is inside the box is what the frame shows.
+
+   Saved as three numbers: focus_x/focus_y say where the box sits as a
+   fraction of the room it has to move in (0 = flush with the left/top
+   edge, 1 = flush with the right/bottom -- PIL's "centering", which is what
+   media.prepare feeds them to), and focus_zoom is its size relative to the
+   ordinary cover crop (1 = that crop exactly). Default centering matches
+   media.prepare.DEFAULT_COVER_CENTERING, so the box starts where the photo
+   would already be cropped. */
 const DEFAULT_COVER_CENTERING = [0.5, 0.42];
+const RECENTRE_MIN_ZOOM = 0.25;
 const recentreFrameEl = $("#recentre-frame");
-let recentreGeom = null;   // {imgW, imgH, frameW, frameH} for the open photo
+let recentreGeom = null;   // {imgW, imgH, baseW, baseH, maxZoom} for the open photo
+let recentreBox = null;    // {left, top, w, h} in displayed-image pixels
 let recentreDrag = null;
 
-function recentreSetPixels(left, top) {
-  const { imgW, imgH, frameW, frameH } = recentreGeom;
-  left = clamp(left, 0, Math.max(0, imgW - frameW));
-  top = clamp(top, 0, Math.max(0, imgH - frameH));
+function recentreRender() {
+  const { left, top, w, h } = recentreBox;
   recentreFrameEl.style.left = `${left}px`;
   recentreFrameEl.style.top = `${top}px`;
+  recentreFrameEl.style.width = `${w}px`;
+  recentreFrameEl.style.height = `${h}px`;
+  const z = w / recentreGeom.baseW;
+  $("#recentre-zoom").textContent = `Zoom ${Math.round(z * 100)}%`;
+}
+
+/* The box may sit anywhere that keeps the room-to-move fraction in 0..1:
+   inside the photo when it is smaller than the photo on that axis, around it
+   when it is larger. */
+function recentreClamp(left, top, w, h) {
+  const { imgW, imgH } = recentreGeom;
+  const lo = Math.min(0, imgW - w), hi = Math.max(0, imgW - w);
+  const tlo = Math.min(0, imgH - h), thi = Math.max(0, imgH - h);
+  return { left: clamp(left, lo, hi), top: clamp(top, tlo, thi), w, h };
 }
 
 function recentreStart() {
@@ -1024,49 +1044,60 @@ function recentreStart() {
   if (!imgW || !imgH) return;
   const d = (state && state.display) || {};
   const targetRatio = d.width && d.height ? d.width / d.height : imgW / imgH;
-  const imgRatio = imgW / imgH;
-  let frameW, frameH;
-  if (imgRatio > targetRatio) {
-    frameH = imgH;
-    frameW = imgH * targetRatio;
-  } else {
-    frameW = imgW;
-    frameH = imgW / targetRatio;
-  }
-  recentreGeom = { imgW, imgH, frameW, frameH };
-  recentreFrameEl.style.width = `${frameW}px`;
-  recentreFrameEl.style.height = `${frameH}px`;
-  const [fx, fy] = (editorPhoto && editorPhoto.focus_x != null && editorPhoto.focus_y != null)
-    ? [editorPhoto.focus_x, editorPhoto.focus_y]
-    : DEFAULT_COVER_CENTERING;
-  recentreSetPixels(fx * imgW - frameW / 2, fy * imgH - frameH / 2);
+  let baseW, baseH;
+  if (imgW / imgH > targetRatio) { baseH = imgH; baseW = imgH * targetRatio; }
+  else { baseW = imgW; baseH = imgW / targetRatio; }
+  // Biggest box that still has the whole photo inside it on its tight axis.
+  const whole = Math.max(imgW / baseW, imgH / baseH);
+  const maxZoom = Math.max(1, whole);
+  recentreGeom = { imgW, imgH, baseW, baseH, maxZoom, targetRatio };
+  // Room around the photo for a box bigger than it, so it is not clipped.
+  const extraX = Math.max(0, baseW * maxZoom - imgW) / 2;
+  const extraY = Math.max(0, baseH * maxZoom - imgH) / 2;
+  $("#editor-stage").style.margin = `${Math.ceil(extraY) + 12}px ${Math.ceil(extraX) + 12}px`;
+  const p = editorPhoto || {};
+  const [fx, fy] = (p.focus_x != null && p.focus_y != null)
+    ? [p.focus_x, p.focus_y] : DEFAULT_COVER_CENTERING;
+  const zoom = clamp(p.focus_zoom || 1, RECENTRE_MIN_ZOOM, maxZoom);
+  const w = baseW * zoom, h = baseH * zoom;
+  recentreBox = recentreClamp((imgW - w) * fx, (imgH - h) * fy, w, h);
   recentreFrameEl.hidden = false;
+  recentreRender();
   $("#recentre-hint").hidden = false;
   $("#editor-recentre-start").hidden = true;
-  $("#editor-recentre-apply").hidden = false;
-  $("#editor-recentre-reset").hidden = false;
-  $("#editor-recentre-cancel").hidden = false;
+  for (const id of ["apply", "reset", "cancel", "whole"]) $(`#editor-recentre-${id}`).hidden = false;
 }
 $("#editor-recentre-start").onclick = recentreStart;
 
 function recentreCancel() {
   recentreFrameEl.hidden = true;
   recentreGeom = null;
+  recentreBox = null;
+  $("#editor-stage").style.margin = "";
   $("#recentre-hint").hidden = true;
   $("#editor-recentre-start").hidden = false;
-  $("#editor-recentre-apply").hidden = true;
-  $("#editor-recentre-reset").hidden = true;
-  $("#editor-recentre-cancel").hidden = true;
+  for (const id of ["apply", "reset", "cancel", "whole"]) $(`#editor-recentre-${id}`).hidden = true;
 }
 $("#editor-recentre-cancel").onclick = recentreCancel;
 
-async function saveFocus(point) {
+/* Resize the box so the whole photo is on screen (no cropping at all). */
+$("#editor-recentre-whole").onclick = () => {
+  if (!recentreGeom) return;
+  const { imgW, imgH, baseW, baseH, maxZoom } = recentreGeom;
+  const w = baseW * maxZoom, h = baseH * maxZoom;
+  recentreBox = recentreClamp((imgW - w) / 2, (imgH - h) / 2, w, h);
+  recentreRender();
+};
+
+async function saveFocus(framing) {
   if (!editorPhoto) return;
   $("#editor-note").className = "muted note is-busy";
   $("#editor-note").textContent = "Saving…";
   try {
+    const body = framing
+      ? { x: framing.x, y: framing.y, zoom: framing.zoom } : {};
     const record = await apiExpect(`/api/library/photo/${editorPhoto.id}/focus`, {
-      method: "POST", body: JSON.stringify(point ? { x: point[0], y: point[1] } : {}),
+      method: "POST", body: JSON.stringify(body),
     });
     editorPhoto = record;
     $("#editor-note").className = "muted note";
@@ -1080,17 +1111,32 @@ async function saveFocus(point) {
 
 $("#editor-recentre-apply").onclick = () => {
   if (!recentreGeom) return;
-  const { imgW, imgH, frameW, frameH } = recentreGeom;
-  const left = parseFloat(recentreFrameEl.style.left) || 0;
-  const top = parseFloat(recentreFrameEl.style.top) || 0;
-  saveFocus([(left + frameW / 2) / imgW, (top + frameH / 2) / imgH]);
+  const { imgW, imgH, baseW } = recentreGeom;
+  const { left, top, w, h } = recentreBox;
+  const frac = (pos, room) => (Math.abs(room) < 0.5 ? 0.5 : clamp(pos / room, 0, 1));
+  saveFocus({
+    x: frac(left, imgW - w), y: frac(top, imgH - h),
+    zoom: Math.round((w / baseW) * 1000) / 1000,
+  });
 };
 $("#editor-recentre-reset").onclick = () => saveFocus(null);
 
 function recentrePointerMove(e) {
   if (!recentreDrag) return;
+  const g = recentreGeom, st = recentreDrag.start;
   const dx = e.clientX - recentreDrag.x, dy = e.clientY - recentreDrag.y;
-  recentreSetPixels(recentreDrag.left + dx, recentreDrag.top + dy);
+  if (!recentreDrag.corner) {
+    recentreBox = recentreClamp(st.left + dx, st.top + dy, st.w, st.h);
+  } else {
+    const east = recentreDrag.corner.includes("e"), south = recentreDrag.corner.includes("s");
+    // Width follows the horizontal drag; the height keeps the screen's shape.
+    const w = clamp(st.w + (east ? dx : -dx), g.baseW * RECENTRE_MIN_ZOOM, g.baseW * g.maxZoom);
+    const h = w / g.targetRatio;
+    const left = east ? st.left : st.left + st.w - w;
+    const top = south ? st.top : st.top + st.h - h;
+    recentreBox = recentreClamp(left, top, w, h);
+  }
+  recentreRender();
 }
 
 function recentrePointerUp() {
@@ -1100,11 +1146,12 @@ function recentrePointerUp() {
 }
 
 recentreFrameEl.addEventListener("pointerdown", (e) => {
+  if (!recentreBox) return;
   e.preventDefault();
+  const handle = e.target.closest(".recentre-handle");
   recentreDrag = {
-    x: e.clientX, y: e.clientY,
-    left: parseFloat(recentreFrameEl.style.left) || 0,
-    top: parseFloat(recentreFrameEl.style.top) || 0,
+    x: e.clientX, y: e.clientY, start: { ...recentreBox },
+    corner: handle ? handle.dataset.corner : null,
   };
   document.addEventListener("pointermove", recentrePointerMove);
   document.addEventListener("pointerup", recentrePointerUp);

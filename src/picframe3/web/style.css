@@ -655,16 +655,24 @@ input[type=range] { width: 100%; accent-color: var(--accent); margin-top: 6px; }
 .crop-handle[data-corner="ne"] { top: -8px; right: -8px; cursor: nesw-resize; }
 .crop-handle[data-corner="sw"] { bottom: -8px; left: -8px; cursor: nesw-resize; }
 .crop-handle[data-corner="se"] { bottom: -8px; right: -8px; cursor: nwse-resize; }
-/* Recentre: unlike the crop box, this one can't be resized -- its size is
-   the frame's own screen shape, fixed the moment Recentre opens -- only
-   dragged, to say which part of the photo should stay inside it. */
+/* Recentre: like the crop box it can be dragged and resized from a corner,
+   but its shape is always the screen's own aspect ratio; what is inside it
+   is what the frame shows. */
 .recentre-frame {
   position: absolute; border: 2px solid #fff;
   box-shadow: 0 0 0 2000px #0007; cursor: move;
   touch-action: none;
 }
+.recentre-handle {
+  position: absolute; width: 16px; height: 16px; background: #fff;
+  border: 2px solid var(--accent); border-radius: 3px; touch-action: none;
+}
+.recentre-handle[data-corner="nw"] { top: -9px; left: -9px; cursor: nwse-resize; }
+.recentre-handle[data-corner="ne"] { top: -9px; right: -9px; cursor: nesw-resize; }
+.recentre-handle[data-corner="sw"] { bottom: -9px; left: -9px; cursor: nesw-resize; }
+.recentre-handle[data-corner="se"] { bottom: -9px; right: -9px; cursor: nwse-resize; }
 .recentre-frame::after {
-  content: ""; position: absolute; inset: 0;
+  content: ""; position: absolute; inset: 0; pointer-events: none;
   border: 1px dashed rgba(255, 255, 255, 0.55);
 }
 .editor-toolbar {

@@ -79,6 +79,11 @@ class PhotoMeta:
     #: priority over face_box when both are present: an explicit choice
     #: should win over an automatic guess.
     focus_point: tuple[float, float] | None = None
+    #: Size of the on-screen window relative to the ordinary cover crop,
+    #: from dragging a corner of the Recentre frame: below 1 zooms in, above
+    #: 1 zooms out (the rest of the screen is a blurred backdrop). None or 1
+    #: leaves the photo laid out as the frame's fit mode says.
+    focus_zoom: float | None = None
 
     @property
     def is_portrait(self) -> bool:

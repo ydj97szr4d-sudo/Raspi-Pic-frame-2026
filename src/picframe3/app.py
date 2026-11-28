@@ -1456,7 +1456,8 @@ class PicFrame:
         return {"ok": True}
 
     async def set_focus_point(self, file_id: int,
-                              point: tuple[float, float] | None) -> dict[str, Any]:
+                              point: tuple[float, float] | None,
+                              zoom: float | None = None) -> dict[str, Any]:
         """Record (or clear, with ``point=None``) where the Recentre tool
         says a "cover" crop should keep its attention -- a 0..1 fraction of
         the picture, (x, y). Unlike :meth:`edit_photo`, this never touches
@@ -1474,7 +1475,12 @@ class PicFrame:
             x, y = point
             if not (0.0 <= x <= 1.0 and 0.0 <= y <= 1.0):
                 return {"ok": False, "error": "x and y must each be between 0 and 1"}
-        self.library.set_focus_point(file_id, point)
+        if zoom is not None:
+            if not (0.2 <= zoom <= 4.0):
+                return {"ok": False, "error": "zoom must be between 0.2 and 4"}
+            if abs(zoom - 1.0) < 0.005:
+                zoom = None
+        self.library.set_focus_point(file_id, point, zoom)
         # Same caveat edit_photo's own docstring makes: if this is the
         # picture on screen right now, it keeps today's crop until the next
         # slide change picks the fresh row up.

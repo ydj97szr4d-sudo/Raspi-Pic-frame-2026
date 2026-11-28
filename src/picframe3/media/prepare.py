@@ -212,8 +212,49 @@ def _fit_contain(img: Image.Image, size: tuple[int, int],
     return canvas
 
 
-def _fit_blur(img: Image.Image, size: tuple[int, int], opts: PrepareOptions) -> Image.Image:
-    """Letterbox against a blurred, zoomed copy of the picture itself."""
+def _fit_window(img: Image.Image, size: tuple[int, int],
+                centering: tuple[float, float], zoom: float,
+                opts: PrepareOptions) -> Image.Image:
+    """Show the window the Recentre frame describes: ``zoom`` times the
+    ordinary cover crop, placed by ``centering`` (0 = flush with the
+    left/top edge of the room it has to move in, 1 = flush with the other
+    side -- the same meaning ``ImageOps.fit`` gives it). Where the window is
+    bigger than the picture the rest of the screen is the blurred backdrop
+    (or plain background, when the frame's fit is "contain"), so zooming out
+    never crops anything."""
+    w_img, h_img = img.size
+    tw, th = size
+    aspect = tw / th
+    if w_img / h_img >= aspect:
+        cw, ch = aspect * h_img, float(h_img)
+    else:
+        cw, ch = float(w_img), w_img / aspect
+    ww, wh = cw * zoom, ch * zoom
+    left = (w_img - ww) * centering[0]
+    top = (h_img - wh) * centering[1]
+    right, bottom = left + ww, top + wh
+    ix0, iy0 = max(0.0, left), max(0.0, top)
+    ix1, iy1 = min(float(w_img), right), min(float(h_img), bottom)
+    if ix1 - ix0 < 1 or iy1 - iy0 < 1:       # nothing of the picture left
+        ix0, iy0, ix1, iy1 = 0.0, 0.0, float(w_img), float(h_img)
+        left, top, right, bottom = ix0, iy0, ix1, iy1
+    if (ix0, iy0, ix1, iy1) == (left, top, right, bottom):
+        return img.resize(size, Image.LANCZOS, box=(left, top, right, bottom))
+    scale = tw / ww
+    piece = img.resize((max(1, round((ix1 - ix0) * scale)),
+                        max(1, round((iy1 - iy0) * scale))),
+                       Image.LANCZOS, box=(ix0, iy0, ix1, iy1))
+    if opts.fit == "contain":
+        out = Image.new("RGB", size, opts.background)
+    else:
+        out = _blur_backdrop(img, size, opts)
+    out.paste(piece, (round((ix0 - left) * scale), round((iy0 - top) * scale)))
+    return out
+
+
+def _blur_backdrop(img: Image.Image, size: tuple[int, int],
+                   opts: PrepareOptions) -> Image.Image:
+    """A blurred, zoomed, dimmed copy of the picture, as wide as the screen."""
     # Blur at a small size and enlarge: visually identical to a huge-radius
     # Gaussian, and roughly two orders of magnitude cheaper.
     small_w = 96
@@ -230,6 +271,12 @@ def _fit_blur(img: Image.Image, size: tuple[int, int], opts: PrepareOptions) -> 
     if opts.blur_dim < 1.0:
         dark = Image.new("RGB", size, (0, 0, 0))
         back = Image.blend(dark, back, max(0.0, min(1.0, opts.blur_dim)))
+    return back
+
+
+def _fit_blur(img: Image.Image, size: tuple[int, int], opts: PrepareOptions) -> Image.Image:
+    """Letterbox against a blurred, zoomed copy of the picture itself."""
+    back = _blur_backdrop(img, size, opts)
     scaled = ImageOps.contain(img, size, method=Image.LANCZOS)
     back.paste(scaled, ((size[0] - scaled.width) // 2, (size[1] - scaled.height) // 2))
     return back
@@ -289,10 +336,17 @@ def prepare(
         sh = int(sh * opts.kenburns_headroom)
     target = (sw, sh)
 
+    # A photo zoomed in by hand shows only part of itself, so it has to be
+    # unpacked proportionally larger than the screen to stay sharp.
+    decode_target = target
+    if len(metas) == 1 and metas[0].focus_zoom and metas[0].focus_zoom < 1.0:
+        zf = 1.0 / max(0.2, metas[0].focus_zoom)
+        decode_target = (int(target[0] * zf), int(target[1] * zf))
+
     loaded: list[Image.Image] = list(images) if images else []
     if not loaded:
         for m in metas:
-            img = open_oriented(m.path, target=target,
+            img = open_oriented(m.path, target=decode_target,
                                 max_pixels=opts.max_decode_pixels,
                                 shrink=opts.shrink_oversized)
             if img is None:
@@ -303,6 +357,23 @@ def prepare(
 
     style = opts.mat_style
     fit = opts.fit
+    # A photo somebody has framed by hand (dragged a corner of the Recentre
+    # frame) is shown exactly as framed, whatever the frame's fit setting
+    # would otherwise do with it. Only for a single photo: a pair has been
+    # merged into one canvas those coordinates do not describe.
+    zoom = metas[0].focus_zoom if len(metas) == 1 else None
+    point = metas[0].focus_point if len(metas) == 1 else None
+    if zoom is not None and point is not None and abs(zoom - 1.0) >= 0.005 and len(loaded) == 1:
+        zoom = min(4.0, max(0.2, zoom))
+        centering = (min(1.0, max(0.0, point[0])), min(1.0, max(0.0, point[1])))
+        out = _fit_window(loaded[0], target, centering, zoom, opts)
+        out.info["picframe3_fit"] = "framed"
+        if loaded[0] is not out:
+            try:
+                loaded[0].close()
+            except Exception:
+                pass
+        return out
     if fit == "auto":
         if mat_module.should_mat(loaded[0].size, target, style.tolerance):
             fit = pick_auto_fit(opts.fit_choices, metas[0].path if metas else "")

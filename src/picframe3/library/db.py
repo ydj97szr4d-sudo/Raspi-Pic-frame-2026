@@ -32,7 +32,7 @@ from ..media.phash import hamming as _hamming64
 
 _log = logging.getLogger(__name__)
 
-SCHEMA_VERSION = 8
+SCHEMA_VERSION = 9
 
 _SCHEMA = """
 PRAGMA journal_mode=WAL;
@@ -108,6 +108,13 @@ CREATE TABLE IF NOT EXISTS files (
     -- An explicit focus point always wins over both once it is set.
     focus_x       REAL,
     focus_y       REAL,
+    -- How big the on-screen window is, relative to the ordinary "cover" crop
+    -- (1.0 = exactly that crop): below 1 zooms in on the photo, above 1
+    -- zooms out until the whole picture is visible, with the rest of the
+    -- screen filled by a blurred backdrop. Set by dragging a corner of the
+    -- Recentre frame. NULL means nobody resized it. focus_x/focus_y say
+    -- where the window sits, as a fraction of the room it has to move in.
+    focus_zoom    REAL,
     indexed_at    REAL    NOT NULL
 );
 CREATE INDEX IF NOT EXISTS files_folder  ON files(folder);
@@ -191,7 +198,7 @@ _COLUMNS = (
     "longitude", "location", "title", "caption", "rating", "duration",
     "play_count", "last_played", "hidden", "held", "digest",
     "face_x0", "face_y0", "face_x1", "face_y1", "face_checked",
-    "phash", "focus_x", "focus_y", "indexed_at",
+    "phash", "focus_x", "focus_y", "focus_zoom", "indexed_at",
 )
 
 
@@ -239,6 +246,7 @@ class Record:
     phash: int | None
     focus_x: float | None
     focus_y: float | None
+    focus_zoom: float | None
     indexed_at: float
     tags: list[str] = None  # type: ignore[assignment]
 
@@ -282,6 +290,7 @@ class Record:
                 if None not in (self.focus_x, self.focus_y)
                 else None
             ),
+            focus_zoom=self.focus_zoom,
         )
 
     def as_dict(self) -> dict[str, Any]:
@@ -460,6 +469,13 @@ class Library:
                 conn.execute("ALTER TABLE files ADD COLUMN focus_x REAL")
                 conn.execute("ALTER TABLE files ADD COLUMN focus_y REAL")
             _log.info("index upgraded to schema v7 (added focus_x, focus_y)")
+        # v9 added files.focus_zoom (the Recentre frame's size). NULL -- the
+        # window is the ordinary cover crop -- is the right start for every
+        # existing row, so there is nothing to backfill.
+        if "focus_zoom" not in columns:
+            with self.transaction():
+                conn.execute("ALTER TABLE files ADD COLUMN focus_zoom REAL")
+            _log.info("index upgraded to schema v9 (added focus_zoom)")
         # v8 added no column: media.face swapped its detector from a plain
         # Haar cascade to YuNet (see that module), which finds considerably
         # more real faces -- missing a profile, a tilted head, or a small
@@ -1004,7 +1020,8 @@ class Library:
             )
 
     def set_focus_point(self, file_id: int,
-                        point: tuple[float, float] | None) -> None:
+                        point: tuple[float, float] | None,
+                        zoom: float | None = None) -> None:
         """Record (or clear) an explicit "keep this part on screen" point,
         set by the Recentre tool in the library editor -- a 0..1 fraction of
         the image, (x, y). ``point=None`` clears it, returning the photo to
@@ -1013,8 +1030,8 @@ class Library:
         x, y = point if point is not None else (None, None)
         with self.transaction() as conn:
             conn.execute(
-                "UPDATE files SET focus_x=?, focus_y=? WHERE id=?",
-                (x, y, file_id),
+                "UPDATE files SET focus_x=?, focus_y=?, focus_zoom=? WHERE id=?",
+                (x, y, zoom if point is not None else None, file_id),
             )
 
     def count_faces_missing(self) -> int:
