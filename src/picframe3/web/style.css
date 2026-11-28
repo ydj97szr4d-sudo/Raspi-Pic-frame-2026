@@ -660,7 +660,8 @@ input[type=range] { width: 100%; accent-color: var(--accent); margin-top: 6px; }
    picture. In this mode the stage becomes the box and the photo is laid out
    absolutely inside it, free to extend past the box (dimmed by the box's
    shadow). */
-.editor-stage-wrap.framing { overflow: hidden; padding: 36px 14px; min-height: 56vh; }
+.editor-stage-wrap.framing { overflow: hidden; padding: 28px 14px; min-height: 0; }
+#recentre-hint { font-size: 12.5px; line-height: 1.4; margin: 8px 20px 0; }
 .editor-stage.framing { flex: none; overflow: visible; }
 .editor-stage.framing img {
   position: absolute; max-width: none; max-height: none;

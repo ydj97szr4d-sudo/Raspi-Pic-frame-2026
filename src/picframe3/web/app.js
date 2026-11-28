@@ -1079,7 +1079,7 @@ function recentreStart() {
   const wrap = document.querySelector(".editor-stage-wrap");
   let boxW = Math.min(820, Math.max(160, wrap.clientWidth - 90));
   let boxH = boxW / targetRatio;
-  const maxH = Math.max(160, window.innerHeight * 0.5);
+  const maxH = Math.max(120, window.innerHeight * 0.3);
   if (boxH > maxH) { boxH = maxH; boxW = boxH * targetRatio; }
   const imgAspect = natW / natH;
   let cwF, chF;
