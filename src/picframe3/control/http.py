@@ -65,6 +65,22 @@ except ImportError:  # pragma: no cover - optional dependency
 mimetypes.add_type("application/manifest+json", ".webmanifest")
 
 WEB_ROOT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "web")
+
+if HAVE_FASTAPI:
+    class _RevalidatedStatic(StaticFiles):
+        """The web page's own files, which the browser must re-check every time.
+
+        Starlette sends an ETag but no Cache-Control, so a phone is free to
+        keep using last week's app.js for as long as it likes -- after an
+        update the new HTML (fetched fresh) then runs old script and old
+        styles. ``no-cache`` still lets the browser keep a copy; it just
+        has to ask first, and gets a cheap 304 when nothing changed."""
+
+        async def get_response(self, path, scope):
+            response = await super().get_response(path, scope)
+            response.headers["Cache-Control"] = "no-cache"
+            return response
+
 THUMB_SIZE = (480, 480)
 
 #: The largest request body this interface will read.  Starlette buffers a body
@@ -1179,7 +1195,7 @@ class HttpServer:
             return {"ok": True, "action": command.action.value}
 
         if os.path.isdir(WEB_ROOT):
-            api.mount("/", StaticFiles(directory=WEB_ROOT, html=True), name="web")
+            api.mount("/", _RevalidatedStatic(directory=WEB_ROOT, html=True), name="web")
         else:  # pragma: no cover
             _log.warning("web assets missing at %s", WEB_ROOT)
         return api
