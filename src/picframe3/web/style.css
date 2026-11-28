@@ -655,26 +655,29 @@ input[type=range] { width: 100%; accent-color: var(--accent); margin-top: 6px; }
 .crop-handle[data-corner="ne"] { top: -8px; right: -8px; cursor: nesw-resize; }
 .crop-handle[data-corner="sw"] { bottom: -8px; left: -8px; cursor: nesw-resize; }
 .crop-handle[data-corner="se"] { bottom: -8px; right: -8px; cursor: nwse-resize; }
-/* Recentre: like the crop box it can be dragged and resized from a corner,
-   but its shape is always the screen's own aspect ratio; what is inside it
-   is what the frame shows. */
+/* Recentre / resize: the box is the screen and stays put; the photo is
+   dragged and resized underneath it by its own corners, like a PowerPoint
+   picture. In this mode the stage becomes the box and the photo is laid out
+   absolutely inside it, free to extend past the box (dimmed by the box's
+   shadow). */
+.editor-stage-wrap.framing { overflow: hidden; padding: 36px 14px; min-height: 56vh; }
+.editor-stage.framing { flex: none; overflow: visible; }
+.editor-stage.framing img {
+  position: absolute; max-width: none; max-height: none;
+  cursor: move; touch-action: none; z-index: 1;
+}
 .recentre-frame {
-  position: absolute; border: 2px solid #fff;
-  box-shadow: 0 0 0 2000px #0007; cursor: move;
-  touch-action: none;
+  position: absolute; left: 0; top: 0; width: 100%; height: 100%;
+  border: 2px solid #fff; box-shadow: 0 0 0 2000px #000a;
+  pointer-events: none; z-index: 2; box-sizing: border-box;
 }
 .recentre-handle {
-  position: absolute; width: 16px; height: 16px; background: #fff;
-  border: 2px solid var(--accent); border-radius: 3px; touch-action: none;
+  position: absolute; width: 26px; height: 26px; margin: -13px 0 0 -13px;
+  background: #fff; border: 3px solid var(--accent); border-radius: 4px;
+  touch-action: none; z-index: 3;
 }
-.recentre-handle[data-corner="nw"] { top: -9px; left: -9px; cursor: nwse-resize; }
-.recentre-handle[data-corner="ne"] { top: -9px; right: -9px; cursor: nesw-resize; }
-.recentre-handle[data-corner="sw"] { bottom: -9px; left: -9px; cursor: nesw-resize; }
-.recentre-handle[data-corner="se"] { bottom: -9px; right: -9px; cursor: nwse-resize; }
-.recentre-frame::after {
-  content: ""; position: absolute; inset: 0; pointer-events: none;
-  border: 1px dashed rgba(255, 255, 255, 0.55);
-}
+.recentre-handle[data-corner="nw"], .recentre-handle[data-corner="se"] { cursor: nwse-resize; }
+.recentre-handle[data-corner="ne"], .recentre-handle[data-corner="sw"] { cursor: nesw-resize; }
 .editor-toolbar {
   display: flex; flex-wrap: wrap; align-items: center; gap: 6px;
   padding: 12px 20px; border-top: 2px solid var(--rule);
