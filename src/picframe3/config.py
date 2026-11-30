@@ -538,6 +538,23 @@ class OverlayConfig:
     show_minmax: bool = True
     #: Size of that line as a percentage of the weather line's text size.
     minmax_size_pct: int = 72
+    #: A library font name (media.fontlib.CHOICES) for that line alone.
+    #: "" (default) uses the same font as the weather line.
+    minmax_font_family: str = ""
+    #: Where that line sits under the weather line: left, centre or right
+    #: of the text block.
+    minmax_align: str = "C"               # L | C | R
+    #: Stops the companion's widgets (calendar, clock, status strip, now
+    #: playing, clock-face tile, weather line) covering one another. A widget
+    #: in the top half of the screen is pushed down to clear another, one in
+    #: the bottom half is pushed up -- so when the weather panel grows, the
+    #: clock above it rides higher. The widget nearest its screen edge (the
+    #: weather line, at the bottom) stays where its settings put it. Off
+    #: draws every widget exactly where its own position setting says, even
+    #: on top of another.
+    avoid_overlap: bool = True
+    #: Space, in pixels, kept clear between widgets that have been moved.
+    avoid_gap: int = 12
     #: Opacity of a dot still representing time left, 0-255.
     filled_alpha: int = 235
     #: Opacity of a dot already counted down, 0-255.

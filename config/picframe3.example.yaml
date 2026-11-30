@@ -552,6 +552,20 @@ overlay:
   # Size of the high/low line as a percentage of the weather line's text
   # size.
   minmax_size_pct: 72
+  # A font from the library for the high/low line alone. Empty uses the same
+  # font as the weather line.
+  minmax_font_family: ''
+  # Where the high/low line sits under the weather line: left, centre or
+  # right of the text.
+  minmax_align: C
+  # Keep the overlay widgets (calendar, clock, status strip, now playing,
+  # clock-face tile, weather line) from covering each other. A widget in the
+  # top half of the screen is pushed down, one in the bottom half is pushed
+  # up, so when the weather panel grows the clock above it rides higher. The
+  # weather line stays put. Off draws each widget exactly where its own
+  # position says.
+  avoid_overlap: true
+  avoid_gap: 12           # Space in pixels kept clear between widgets that have been moved apart.
   # Opacity (0–255) of a dot that still represents time left before the
   # screen sleeps. (advanced)
   filled_alpha: 235

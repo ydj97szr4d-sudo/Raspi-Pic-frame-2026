@@ -201,6 +201,10 @@ DEFAULT_OVERLAY_SETTINGS = {
     "gap_to_text": 14,        # px between the dot grid and the start of the text
     "show_minmax": True,      # today's high/low under the weather line
     "minmax_size_pct": 72,    # its text size, % of the weather line's
+    "minmax_font_family": "",  # "" = same font as the weather line
+    "minmax_align": "C",      # L | C | R within the weather text block
+    "avoid_overlap": True,    # keep the overlay widgets from covering each other
+    "avoid_gap": 12,          # px kept clear between widgets when they are moved
     "filled_alpha": 235,
     "unfilled_alpha": 60,
     "background_color": [0, 0, 0],
@@ -1819,6 +1823,78 @@ def _dot_grid_image(filled, dot_d, gap, rows=4, cols=4, filled_alpha=235, unfill
 _last_canvas_bytes = None
 
 
+class _LayoutCanvas:
+    """Stands in for the canvas while the widgets render: it only *records*
+    each widget's picture and where it wants to go, so the positions can be
+    sorted out together before anything is drawn (see ``_resolve_overlaps``).
+    Every write_* function only ever calls ``alpha_composite``."""
+
+    def __init__(self):
+        self.items = []          # [image, [x, y]] in drawing (z) order
+
+    def alpha_composite(self, image, dest=(0, 0)):
+        self.items.append([image, [int(dest[0]), int(dest[1])]])
+
+    def flatten(self):
+        """All recorded pieces as one picture and its top-left position."""
+        x0 = min(p[0] for _, p in self.items)
+        y0 = min(p[1] for _, p in self.items)
+        x1 = max(p[0] + im.width for im, p in self.items)
+        y1 = max(p[1] + im.height for im, p in self.items)
+        merged = Image.new("RGBA", (x1 - x0, y1 - y0), (0, 0, 0, 0))
+        for im, (x, y) in self.items:
+            merged.alpha_composite(im, (x - x0, y - y0))
+        return merged, (x0, y0)
+
+
+def _resolve_overlaps(items, gap):
+    """Slide widgets that would cover one another apart, vertically.
+
+    A widget in the top half of the screen is anchored to the top and is
+    pushed *down* to clear another; one in the bottom half is anchored to the
+    bottom and is pushed *up* -- so when the weather panel at the bottom grows,
+    the clock above it simply rides higher. The widget nearest its own edge
+    stays exactly where its settings put it. Only widgets that share some
+    horizontal span are compared, and nothing is pushed off the screen."""
+    def rect(it):
+        im, (x, y) = it
+        return x, y, x + im.width, y + im.height
+
+    def clash(a, b):
+        ax0, ay0, ax1, ay1 = a
+        bx0, by0, bx1, by1 = b
+        return ax0 < bx1 + gap and bx0 < ax1 + gap and ay0 < by1 + gap and by0 < ay1 + gap
+
+    order_top = {id(it): n for n, it in enumerate(items)}
+    top = [it for it in items if it[1][1] + it[0].height / 2 < SCREEN_H / 2]
+    bottom = [it for it in items if it not in top]
+    placed = []
+    for it in sorted(top, key=lambda i: (i[1][1], order_top[id(i)])):  # nearest the top first
+        moved = True
+        while moved:
+            moved = False
+            for other in placed:
+                if clash(rect(it), rect(other)):
+                    it[1][1] = rect(other)[3] + gap
+                    moved = True
+        it[1][1] = max(0, min(it[1][1], SCREEN_H - it[0].height))
+        placed.append(it)
+    order = {id(it): n for n, it in enumerate(items)}
+    # Nearest the bottom edge first; on a tie the widget drawn last (the
+    # weather line) keeps its place and the ones recorded before it move.
+    for it in sorted(bottom, key=lambda i: (-(i[1][1] + i[0].height), -order[id(i)])):
+        moved = True
+        guard = 0
+        while moved and guard < 50:
+            moved, guard = False, guard + 1
+            for other in placed:
+                if clash(rect(it), rect(other)):
+                    it[1][1] = rect(other)[1] - gap - it[0].height
+                    moved = True
+        it[1][1] = max(0, min(it[1][1], SCREEN_H - it[0].height))
+        placed.append(it)
+
+
 def write_overlay(line_text, filled_dots):
     """Draws the weather line + idle-countdown dot grid as one PNG and
     writes it (atomically) to OVERLAY_IMAGE for PicFrame3 to pick up --
@@ -1834,7 +1910,7 @@ def write_overlay(line_text, filled_dots):
             "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
             max(11, int(CLOCK_SIZE * EXTRA_SCALE)))
 
-    canvas = Image.new("RGBA", (SCREEN_W, SCREEN_H), (0, 0, 0, 0))
+    canvas = _LayoutCanvas()      # records each widget; drawn for real at the end
     alpha = int(255 * max(0.0, min(1.0, CLOCK_OPACITY)))
 
     # The smaller high/low line that goes under the weather line.
@@ -1843,7 +1919,13 @@ def write_overlay(line_text, filled_dots):
     if sub_text:
         sub_px = max(9, round(caption_font.size * max(40, min(120, int(
             overlay_settings.get("minmax_size_pct", 72)))) / 100))
-        sub_font = caption_font.font_variant(size=sub_px)
+        sub_path = _resolve_font(overlay_settings.get("minmax_font_family", "")) \
+            if overlay_settings.get("minmax_font_family") else caption_font_path
+        try:
+            sub_font = ImageFont.truetype(sub_path, sub_px)
+        except OSError:
+            sub_font = caption_font.font_variant(size=sub_px)
+    sub_align = str(overlay_settings.get("minmax_align", "C")).upper()
     sub_gap = max(2, round(caption_font.size * 0.12))
 
     write_calendar(canvas)
@@ -1877,8 +1959,12 @@ def write_overlay(line_text, filled_dots):
                 cdraw.text((PAD, PAD + i * line_h), ln, font=caption_font, fill=(255, 255, 255, alpha))
             main_ink = cap_img.getbbox()     # the weather line alone, for centring the dots on it
             if sub_text:
-                cdraw.text((PAD, PAD + line_h * len(lines) + sub_gap), sub_text,
+                inner_w = width - PAD * 2
+                sw = int(cdraw.textlength(sub_text, font=sub_font))
+                sx = PAD + {"L": 0, "R": inner_w - sw}.get(sub_align, (inner_w - sw) // 2)
+                cdraw.text((sx, PAD + line_h * len(lines) + sub_gap), sub_text,
                            font=sub_font, fill=(255, 255, 255, int(alpha * 0.85)))
+            real_canvas, canvas = canvas, _LayoutCanvas()    # group text + dots into one widget
             shadow_mask = cap_img.split()[-1].filter(ImageFilter.GaussianBlur(SHADOW_RADIUS))
             shadow = Image.new("RGBA", cap_img.size, (0, 0, 0, 0))
             shadow.putalpha(shadow_mask.point(lambda v: int(v * SHADOW_OPACITY)))
@@ -1913,6 +1999,9 @@ def write_overlay(line_text, filled_dots):
                     ink_center = height // 2
                 grid_y = top + ink_center - grid.height // 2
                 canvas.alpha_composite(grid, (grid_x, grid_y))
+            group_img, group_xy = canvas.flatten()
+            canvas = real_canvas
+            canvas.alpha_composite(group_img, group_xy)
 
         else:
             # Panelled look -- the caption text and the dot grid are
@@ -1938,9 +2027,11 @@ def write_overlay(line_text, filled_dots):
                 sub_w = max(1, int(probe.textlength(sub_text, font=sub_font)))
                 sa, sd = sub_font.getmetrics()
                 sub_line_h = int((sa + sd) * LINE_SPACING)
-                stacked = Image.new("RGBA", (max(text_w, sub_w), text_h + sub_gap + sub_line_h), (0, 0, 0, 0))
+                stacked_w = max(text_w, sub_w)
+                stacked = Image.new("RGBA", (stacked_w, text_h + sub_gap + sub_line_h), (0, 0, 0, 0))
                 stacked.alpha_composite(text_img, (0, 0))
-                ImageDraw.Draw(stacked).text((0, text_h + sub_gap), sub_text, font=sub_font,
+                sx = {"L": 0, "R": stacked_w - sub_w}.get(sub_align, (stacked_w - sub_w) // 2)
+                ImageDraw.Draw(stacked).text((sx, text_h + sub_gap), sub_text, font=sub_font,
                                              fill=(255, 255, 255, int(alpha * 0.85)))
                 text_img, text_w, text_h = stacked, stacked.width, stacked.height
 
@@ -1997,6 +2088,14 @@ def write_overlay(line_text, filled_dots):
 
             x, y = _anchor_xy("BR", list(CLOCK_OFFSET_PCT), (widget.width, widget.height))
             canvas.alpha_composite(widget, (x, y))
+
+    items = canvas.items
+    if overlay_settings.get("avoid_overlap", True):
+        _resolve_overlaps(items, max(0, int(overlay_settings.get("avoid_gap", 12))))
+    final = Image.new("RGBA", (SCREEN_W, SCREEN_H), (0, 0, 0, 0))
+    for image, (x, y) in items:
+        final.alpha_composite(image, (x, y))
+    canvas = final
 
     data = canvas.tobytes()
     if data == _last_canvas_bytes:

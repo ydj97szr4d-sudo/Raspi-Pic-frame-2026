@@ -46,3 +46,25 @@ def test_a_new_day_starts_over(tmp_path):
     ns["note_outside_temperature"](18.0)
     assert ns["daily_minmax"]["date"] == datetime.date.today().isoformat()
     assert (ns["daily_minmax"]["min"], ns["daily_minmax"]["max"]) == (18.0, 18.0)
+
+
+def test_overlapping_widgets_are_pushed_apart(tmp_path):
+    from PIL import Image
+    ns = _load(tmp_path)
+    resolve, H = ns["_resolve_overlaps"], ns["SCREEN_H"]
+    clock = [Image.new("RGBA", (300, 100)), [1500, H - 140]]    # bottom half
+    weather = [Image.new("RGBA", (400, 90)), [1400, H - 130]]   # bottom half, drawn last
+    status = [Image.new("RGBA", (300, 120)), [20, 20]]          # top half, elsewhere
+    resolve([clock, weather, status], 12)
+    assert weather[1] == [1400, H - 130]                # nearest the edge: stays put
+    assert clock[1][1] + 100 + 12 <= weather[1][1]      # the one above rides higher
+    assert status[1] == [20, 20]                        # no clash, untouched
+
+
+def test_widgets_that_do_not_share_width_are_left_alone(tmp_path):
+    from PIL import Image
+    ns = _load(tmp_path)
+    left = [Image.new("RGBA", (200, 100)), [20, ns["SCREEN_H"] - 130]]
+    right = [Image.new("RGBA", (200, 100)), [1600, ns["SCREEN_H"] - 130]]
+    ns["_resolve_overlaps"]([left, right], 12)
+    assert left[1][1] == right[1][1] == ns["SCREEN_H"] - 130

@@ -305,6 +305,10 @@ The weather caption and its idle-countdown dot grid.
 | `gap_to_text` | integer | `14` | Gap, in pixels, between the dot grid and the weather caption text it sits beside. *(advanced)* |
 | `show_minmax` | boolean | `True` | Show today's highest and lowest outdoor temperature so far in a smaller line under the weather line. Measured by the outdoor sensor (OpenWeather when the sensor is silent) and reset at midnight. |
 | `minmax_size_pct` | integer | `72` | Size of the high/low line as a percentage of the weather line's text size. |
+| `minmax_font_family` | string | *(empty)* | A font from the library for the high/low line alone. Empty uses the same font as the weather line. |
+| `minmax_align` | string | `'C'` | Where the high/low line sits under the weather line: left, centre or right of the text. |
+| `avoid_overlap` | boolean | `True` | Keep the overlay widgets (calendar, clock, status strip, now playing, clock-face tile, weather line) from covering each other. A widget in the top half of the screen is pushed down, one in the bottom half is pushed up, so when the weather panel grows the clock above it rides higher. The weather line stays put. Off draws each widget exactly where its own position says. |
+| `avoid_gap` | integer | `12` | Space in pixels kept clear between widgets that have been moved apart. |
 | `filled_alpha` | integer | `235` | Opacity (0–255) of a dot that still represents time left before the screen sleeps. *(advanced)* |
 | `unfilled_alpha` | integer | `60` | Opacity (0–255) of a dot already counted down. *(advanced)* |
 | `background_color` | list of integers | `[0, 0, 0]` | Red, green, blue, 0–255. The panel drawn behind the weather caption and its dot grid together — the same look the calendar/clock/status widgets have. |
