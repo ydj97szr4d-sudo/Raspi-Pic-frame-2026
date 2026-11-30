@@ -68,3 +68,12 @@ def test_widgets_that_do_not_share_width_are_left_alone(tmp_path):
     right = [Image.new("RGBA", (200, 100)), [1600, ns["SCREEN_H"] - 130]]
     ns["_resolve_overlaps"]([left, right], 12)
     assert left[1][1] == right[1][1] == ns["SCREEN_H"] - 130
+
+
+def test_fraction_block_is_exactly_as_tall_as_asked(tmp_path):
+    ns = _load(tmp_path)
+    for height in (18, 29, 40, 64):
+        img = ns["_fraction_image"](ns["FONT_PATH"], 48, height, "Max 28°C", "Min 14°C",
+                                    (255, 255, 255, 220))
+        assert img.height == height
+        assert img.getbbox() is not None

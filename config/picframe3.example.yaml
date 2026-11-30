@@ -562,6 +562,12 @@ overlay:
   # Where the high/low line sits under the weather line: left, centre or
   # right of the text.
   minmax_align: C
+  # Where today's high and low go: a smaller line below the weather line, or
+  # as a fraction (Max over a thin rule over Min) as tall as the weather
+  # text, after AQI. In fraction style the size is chosen automatically to
+  # fit, and the font and alignment settings still apply; the size
+  # percentage and the gap do not.
+  minmax_style: below
   # Space in pixels from the bottom of the weather text to the top of the
   # high/low text under it. 0 makes them touch; measured on the letters
   # themselves.

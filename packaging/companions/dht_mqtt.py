@@ -207,6 +207,7 @@ DEFAULT_OVERLAY_SETTINGS = {
     "minmax_font_family": "",  # "" = same font as the weather line
     "minmax_align": "C",      # L | C | R within the weather text block
     "minmax_gap": 8,          # px from the weather text to the high/low text
+    "minmax_style": "below",  # below | fraction (Max over a rule over Min, after AQI)
     "avoid_overlap": True,    # keep the overlay widgets from covering each other
     "avoid_gap": 12,          # px kept clear between widgets when they are moved
     "filled_alpha": 235,
@@ -293,6 +294,15 @@ def minmax_line():
     if lo is None or hi is None:
         return None
     return f"Max {hi:.0f}°C|Min {lo:.0f}°C"
+
+
+def minmax_values():
+    """(max, min) for today, or None -- what minmax_line() formats."""
+    if daily_minmax["date"] != datetime.date.today().isoformat():
+        return None
+    if daily_minmax["min"] is None or daily_minmax["max"] is None:
+        return None
+    return daily_minmax["max"], daily_minmax["min"]
 
 
 _load_minmax()
@@ -1781,7 +1791,7 @@ def _wrap_text(draw, text, font, max_width):
     return lines
 
 
-def _caption_box(text, font, extra_h=0):
+def _caption_box(text, font, extra_h=0, extra_w=0):
     """Where PicFrame3's native caption line would be drawn (BR position,
     which is what this config uses), replicating gfx/overlays.py:clock()."""
     probe = ImageDraw.Draw(Image.new("RGBA", (1, 1)))
@@ -1789,7 +1799,7 @@ def _caption_box(text, font, extra_h=0):
     lines = _wrap_text(probe, text, font, max_width)
     ascent, descent = font.getmetrics()
     line_h = int((ascent + descent) * LINE_SPACING)
-    width = max(1, int(max(probe.textlength(ln, font=font) for ln in lines))) + PAD * 2
+    width = max(1, int(max(probe.textlength(ln, font=font) for ln in lines))) + PAD * 2 + extra_w
     height = line_h * len(lines) + PAD * 2 + extra_h
     dx = int(SCREEN_W * CLOCK_OFFSET_PCT[0] / 100)
     dy = int(SCREEN_H * CLOCK_OFFSET_PCT[1] / 100)
@@ -1825,6 +1835,34 @@ def _dot_grid_image(filled, dot_d, gap, rows=4, cols=4, filled_alpha=235, unfill
 #: video or no video, for a file that is usually pixel-identical to the
 #: one before it anyway.
 _last_canvas_bytes = None
+
+
+def _fraction_image(font_path, max_px, height, hi_text, lo_text, rgba, align="C"):
+    """"Max 28°C" over a thin rule over "Min 14°C", like a fraction, exactly
+    ``height`` pixels tall: the biggest type that fits two lines and the rule
+    into that height, with whatever is left over shared between the gaps."""
+    chosen = None
+    for px in range(max(8, int(max_px)), 6, -1):
+        font = ImageFont.truetype(font_path, px)
+        b1, b2 = font.getbbox(hi_text), font.getbbox(lo_text)
+        h1, h2 = b1[3] - b1[1], b2[3] - b2[1]
+        rule = max(1, round(px / 14))
+        chosen = (font, b1, b2, h1, h2, rule)
+        if h1 + h2 + rule + 2 * max(2, round(px * 0.2)) <= height:
+            break
+    font, b1, b2, h1, h2, rule = chosen
+    width = max(b1[2] - b1[0], b2[2] - b2[0])
+    img = Image.new("RGBA", (width, height), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(img)
+    gap = max(0, (height - h1 - h2 - rule) // 2)
+
+    def x_for(b):
+        room = width - (b[2] - b[0])
+        return {"L": 0, "R": room}.get(align, room // 2) - b[0]
+    draw.text((x_for(b1), -b1[1]), hi_text, font=font, fill=rgba)
+    draw.rectangle([0, gap + h1, width - 1, gap + h1 + rule - 1], fill=rgba)
+    draw.text((x_for(b2), gap + h1 + rule + gap - b2[1]), lo_text, font=font, fill=rgba)
+    return img
 
 
 def _minmax_offsets(lines, line_h, main_font, sub_font, sub_text, gap):
@@ -1935,6 +1973,13 @@ def write_overlay(line_text, filled_dots):
 
     # The smaller high/low line that goes under the weather line.
     sub_text = minmax_line() if overlay_settings.get("show_minmax", True) else None
+    # "fraction": Max over a rule over Min, as tall as the weather text itself
+    # and placed after AQI, instead of the line underneath.
+    fraction_vals = None
+    if sub_text and str(overlay_settings.get("minmax_style", "below")).lower() == "fraction":
+        fraction_vals = minmax_values()
+        if fraction_vals:
+            sub_text = None
     sub_font = None
     if sub_text:
         sub_px = max(9, round(caption_font.size * max(40, min(120, int(
@@ -1946,6 +1991,9 @@ def write_overlay(line_text, filled_dots):
         except OSError:
             sub_font = caption_font.font_variant(size=sub_px)
     sub_align = str(overlay_settings.get("minmax_align", "C")).upper()
+    frac_path = _resolve_font(overlay_settings.get("minmax_font_family", "")) \
+        if overlay_settings.get("minmax_font_family") else caption_font_path
+    frac_gap = max(4, round(caption_font.size * 0.2))
     sub_gap = max(-20, int(overlay_settings.get("minmax_gap", 8)))
 
     write_calendar(canvas)
@@ -1955,6 +2003,8 @@ def write_overlay(line_text, filled_dots):
     write_facetile(canvas)
 
     if line_text:
+        if fraction_vals:
+            line_text = line_text + "|"        # same divider the other items use
         bg_opacity = max(0.0, min(1.0, float(overlay_settings.get("background_opacity", 0.0))))
 
         if bg_opacity <= 0:
@@ -1968,8 +2018,20 @@ def write_overlay(line_text, filled_dots):
                 _lh = int(sum(caption_font.getmetrics()) * LINE_SPACING)
                 sub_y_rel, sub_bottom_rel = _minmax_offsets(_pl, _lh, caption_font, sub_font, sub_text, sub_gap)
                 sub_h = max(0, sub_bottom_rel - _lh * len(_pl))
+            frac_img = None
+            if fraction_vals:
+                _pre = ImageDraw.Draw(Image.new("RGBA", (1, 1)))
+                _pl = _wrap_text(_pre, line_text, caption_font, int(SCREEN_W * MAX_WIDTH_FRAC))
+                _lh = int(sum(caption_font.getmetrics()) * LINE_SPACING)
+                _top = min(caption_font.getbbox(ln)[1] for ln in _pl)
+                _bottom = (len(_pl) - 1) * _lh + max(caption_font.getbbox(ln)[3] for ln in _pl)
+                frac_img = _fraction_image(frac_path, caption_font.size, _bottom - _top,
+                                           f"Max {fraction_vals[0]:.0f}°C", f"Min {fraction_vals[1]:.0f}°C",
+                                           (255, 255, 255, int(alpha * 0.85)), sub_align)
+                frac_top = _top
             left, top, width, height, lines, line_h = _caption_box(
-                line_text, caption_font, extra_h=sub_h)
+                line_text, caption_font, extra_h=sub_h,
+                extra_w=(frac_gap + frac_img.width) if frac_img is not None else 0)
             if sub_text:
                 probe_w = ImageDraw.Draw(Image.new("RGBA", (1, 1))).textlength(sub_text, font=sub_font)
                 if int(probe_w) + PAD * 2 > width:       # keep the line inside the box
@@ -1981,6 +2043,9 @@ def write_overlay(line_text, filled_dots):
             for i, ln in enumerate(lines):
                 cdraw.text((PAD, PAD + i * line_h), ln, font=caption_font, fill=(255, 255, 255, alpha))
             main_ink = cap_img.getbbox()     # the weather line alone, for centring the dots on it
+            if frac_img is not None:
+                text_w_px = int(max(cdraw.textlength(ln, font=caption_font) for ln in lines))
+                cap_img.alpha_composite(frac_img, (PAD + text_w_px + frac_gap, PAD + frac_top))
             if sub_text:
                 inner_w = width - PAD * 2
                 sw = int(cdraw.textlength(sub_text, font=sub_font))
@@ -2046,6 +2111,14 @@ def write_overlay(line_text, filled_dots):
                 tdraw.text((0, i * line_h), ln, font=caption_font, fill=(255, 255, 255, alpha))
 
             main_ink = text_img.getbbox()    # the weather line alone, for centring the dots on it
+            if fraction_vals and main_ink is not None:
+                frac_img = _fraction_image(frac_path, caption_font.size, main_ink[3] - main_ink[1],
+                                           f"Max {fraction_vals[0]:.0f}°C", f"Min {fraction_vals[1]:.0f}°C",
+                                           (255, 255, 255, int(alpha * 0.85)), sub_align)
+                wide = Image.new("RGBA", (text_w + frac_gap + frac_img.width, text_h), (0, 0, 0, 0))
+                wide.alpha_composite(text_img, (0, 0))
+                wide.alpha_composite(frac_img, (text_w + frac_gap, main_ink[1]))
+                text_img, text_w = wide, wide.width
             if sub_text:
                 sub_w = max(1, int(probe.textlength(sub_text, font=sub_font)))
                 sa, sd = sub_font.getmetrics()

@@ -548,6 +548,10 @@ class OverlayConfig:
     #: Where that line sits under the weather line: left, centre or right
     #: of the text block.
     minmax_align: str = "C"               # L | C | R
+    #: Where today's high and low go: "below" (a smaller line under the
+    #: weather line) or "fraction" (Max over a thin rule over Min, as tall as
+    #: the weather text itself, after AQI). Only one is ever shown.
+    minmax_style: str = "below"           # below | fraction
     #: Space, in pixels, from the bottom of the weather text to the top of
     #: the high/low text: 0 makes them touch. Measured on the letters
     #: themselves, not on the blank room each line reserves.

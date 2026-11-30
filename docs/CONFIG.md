@@ -308,6 +308,7 @@ The weather caption and its idle-countdown dot grid.
 | `minmax_size_pct` | integer | `72` | Size of the high/low line as a percentage of the weather line's text size. |
 | `minmax_font_family` | string | *(empty)* | A font from the library for the high/low line alone. Empty uses the same font as the weather line. |
 | `minmax_align` | string | `'C'` | Where the high/low line sits under the weather line: left, centre or right of the text. |
+| `minmax_style` | string | `'below'` | Where today's high and low go: a smaller line below the weather line, or as a fraction (Max over a thin rule over Min) as tall as the weather text, after AQI. In fraction style the size is chosen automatically to fit, and the font and alignment settings still apply; the size percentage and the gap do not. |
 | `minmax_gap` | integer | `8` | Space in pixels from the bottom of the weather text to the top of the high/low text under it. 0 makes them touch; measured on the letters themselves. |
 | `avoid_overlap` | boolean | `True` | Keep the overlay widgets (calendar, clock, status strip, now playing, clock-face tile, weather line) from covering each other. A widget in the top half of the screen is pushed down, one in the bottom half is pushed up, so when the weather panel grows the clock above it rides higher. The weather line stays put. Off draws each widget exactly where its own position says. |
 | `avoid_gap` | integer | `12` | Space in pixels kept clear between widgets that have been moved apart. |
