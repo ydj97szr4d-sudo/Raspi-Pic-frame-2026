@@ -29,6 +29,8 @@ TOPIC_TEMP = "home/dht11/temperature"
 TOPIC_HUM = "home/dht11/humidity"
 TOPIC_JSON = "home/dht11/state"
 TOPIC_OUT = "home/outside/temperature"
+TOPIC_OUT_MAX = "home/outside/temperature_max"   # today's highest outside temperature (retained, degrees C)
+TOPIC_OUT_MIN = "home/outside/temperature_min"   # today's lowest outside temperature (retained, degrees C)
 TOPIC_OUTDOOR = "home/outdoor/temperature"   # published by the outdoor Pico W
 TOPIC_OUTDOOR_HUM = "home/outdoor/humidity"  # published by the outdoor Pico W
 TOPIC_INDOOR_PM25 = "home/indoor_pm25"       # published by pms5003_mqtt.py
@@ -203,6 +205,7 @@ DEFAULT_OVERLAY_SETTINGS = {
     "minmax_size_pct": 72,    # its text size, % of the weather line's
     "minmax_font_family": "",  # "" = same font as the weather line
     "minmax_align": "C",      # L | C | R within the weather text block
+    "minmax_gap": 6,          # px between the weather line and the high/low line
     "avoid_overlap": True,    # keep the overlay widgets from covering each other
     "avoid_gap": 12,          # px kept clear between widgets when they are moved
     "filled_alpha": 235,
@@ -281,14 +284,14 @@ def note_outside_temperature(value):
 
 
 def minmax_line():
-    """"Today  Max 27°C|Min 14°C", or None before the first reading (or
+    """"Max 27°C|Min 14°C", or None before the first reading (or
     when yesterday's numbers are all there is)."""
     if daily_minmax["date"] != datetime.date.today().isoformat():
         return None
     lo, hi = daily_minmax["min"], daily_minmax["max"]
     if lo is None or hi is None:
         return None
-    return f"Today  Max {hi:.0f}°C|Min {lo:.0f}°C"
+    return f"Max {hi:.0f}°C|Min {lo:.0f}°C"
 
 
 _load_minmax()
@@ -1926,7 +1929,7 @@ def write_overlay(line_text, filled_dots):
         except OSError:
             sub_font = caption_font.font_variant(size=sub_px)
     sub_align = str(overlay_settings.get("minmax_align", "C")).upper()
-    sub_gap = max(2, round(caption_font.size * 0.12))
+    sub_gap = max(-30, int(overlay_settings.get("minmax_gap", 6)))
 
     write_calendar(canvas)
     write_clock(canvas)
@@ -2267,6 +2270,7 @@ client.loop_start()
 outside = None
 source = None
 last_weather = -WEATHER_INTERVAL   # forces a fetch when the sensor is not available
+minmax_published = None            # (min, max) last sent to MQTT
 
 try:
     while True:
@@ -2291,7 +2295,11 @@ try:
                     client.publish(TOPIC_OUT, f"{outside}", retain=True)
                 last_weather = time.monotonic()
 
-        note_outside_temperature(outside)
+        if note_outside_temperature(outside) or minmax_published != (daily_minmax["min"], daily_minmax["max"]):
+            if daily_minmax["min"] is not None and daily_minmax["date"] == datetime.date.today().isoformat():
+                client.publish(TOPIC_OUT_MAX, f"{daily_minmax['max']:.1f}", retain=True)
+                client.publish(TOPIC_OUT_MIN, f"{daily_minmax['min']:.1f}", retain=True)
+                minmax_published = (daily_minmax["min"], daily_minmax["max"])
 
         try:
             temperature = sensor.temperature

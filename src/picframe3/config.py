@@ -544,6 +544,8 @@ class OverlayConfig:
     #: Where that line sits under the weather line: left, centre or right
     #: of the text block.
     minmax_align: str = "C"               # L | C | R
+    #: Space, in pixels, between the weather line and the high/low line.
+    minmax_gap: int = 6
     #: Stops the companion's widgets (calendar, clock, status strip, now
     #: playing, clock-face tile, weather line) covering one another. A widget
     #: in the top half of the screen is pushed down to clear another, one in

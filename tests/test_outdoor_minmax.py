@@ -34,7 +34,7 @@ def test_tracks_high_and_low_and_formats(tmp_path):
     assert note(27.6)
     assert not note(21.0)               # inside the range: nothing changes
     assert not note(None)
-    assert ns["minmax_line"]() == "Today  Max 28°C|Min 14°C"
+    assert ns["minmax_line"]() == "Max 28°C|Min 14°C"
     saved = json.loads((tmp_path / "mm.json").read_text())
     assert (saved["min"], saved["max"]) == (14.4, 27.6)
 

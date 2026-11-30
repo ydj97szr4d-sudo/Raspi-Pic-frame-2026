@@ -558,6 +558,9 @@ overlay:
   # Where the high/low line sits under the weather line: left, centre or
   # right of the text.
   minmax_align: C
+  # Vertical space in pixels between the weather line and the high/low line
+  # under it.
+  minmax_gap: 6
   # Keep the overlay widgets (calendar, clock, status strip, now playing,
   # clock-face tile, weather line) from covering each other. A widget in the
   # top half of the screen is pushed down, one in the bottom half is pushed
