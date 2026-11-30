@@ -205,7 +205,7 @@ DEFAULT_OVERLAY_SETTINGS = {
     "minmax_size_pct": 72,    # its text size, % of the weather line's
     "minmax_font_family": "",  # "" = same font as the weather line
     "minmax_align": "C",      # L | C | R within the weather text block
-    "minmax_gap": 6,          # px between the weather line and the high/low line
+    "minmax_gap": 8,          # px from the weather text to the high/low text
     "avoid_overlap": True,    # keep the overlay widgets from covering each other
     "avoid_gap": 12,          # px kept clear between widgets when they are moved
     "filled_alpha": 235,
@@ -1826,6 +1826,19 @@ def _dot_grid_image(filled, dot_d, gap, rows=4, cols=4, filled_alpha=235, unfill
 _last_canvas_bytes = None
 
 
+def _minmax_offsets(lines, line_h, main_font, sub_font, sub_text, gap):
+    """Where the high/low line goes under the weather text, measured on the
+    *ink*: (y to draw it at, y of its bottom), both from the top of the
+    weather text block. ``gap`` is the real distance in pixels from the
+    lowest mark of the weather line to the highest mark of the high/low
+    line -- 0 means they touch -- not from the lines' reserved boxes, which
+    include blank room for descenders and line spacing."""
+    main_bottom = (len(lines) - 1) * line_h + max(main_font.getbbox(ln)[3] for ln in lines)
+    sub_top, sub_bottom = sub_font.getbbox(sub_text)[1], sub_font.getbbox(sub_text)[3]
+    y = max(0, main_bottom + gap - sub_top)
+    return y, y + sub_bottom
+
+
 class _LayoutCanvas:
     """Stands in for the canvas while the widgets render: it only *records*
     each widget's picture and where it wants to go, so the positions can be
@@ -1929,7 +1942,7 @@ def write_overlay(line_text, filled_dots):
         except OSError:
             sub_font = caption_font.font_variant(size=sub_px)
     sub_align = str(overlay_settings.get("minmax_align", "C")).upper()
-    sub_gap = max(-30, int(overlay_settings.get("minmax_gap", 6)))
+    sub_gap = max(-20, int(overlay_settings.get("minmax_gap", 8)))
 
     write_calendar(canvas)
     write_clock(canvas)
@@ -1946,8 +1959,11 @@ def write_overlay(line_text, filled_dots):
             # touches overlay.background_opacity sees no visual change.
             sub_h = 0
             if sub_text:
-                sa, sd = sub_font.getmetrics()
-                sub_h = sub_gap + int((sa + sd) * LINE_SPACING)
+                _pre = ImageDraw.Draw(Image.new("RGBA", (1, 1)))
+                _pl = _wrap_text(_pre, line_text, caption_font, int(SCREEN_W * MAX_WIDTH_FRAC))
+                _lh = int(sum(caption_font.getmetrics()) * LINE_SPACING)
+                sub_y_rel, sub_bottom_rel = _minmax_offsets(_pl, _lh, caption_font, sub_font, sub_text, sub_gap)
+                sub_h = max(0, sub_bottom_rel - _lh * len(_pl))
             left, top, width, height, lines, line_h = _caption_box(
                 line_text, caption_font, extra_h=sub_h)
             if sub_text:
@@ -1965,7 +1981,7 @@ def write_overlay(line_text, filled_dots):
                 inner_w = width - PAD * 2
                 sw = int(cdraw.textlength(sub_text, font=sub_font))
                 sx = PAD + {"L": 0, "R": inner_w - sw}.get(sub_align, (inner_w - sw) // 2)
-                cdraw.text((sx, PAD + line_h * len(lines) + sub_gap), sub_text,
+                cdraw.text((sx, PAD + sub_y_rel), sub_text,
                            font=sub_font, fill=(255, 255, 255, int(alpha * 0.85)))
             real_canvas, canvas = canvas, _LayoutCanvas()    # group text + dots into one widget
             shadow_mask = cap_img.split()[-1].filter(ImageFilter.GaussianBlur(SHADOW_RADIUS))
@@ -2029,12 +2045,12 @@ def write_overlay(line_text, filled_dots):
             if sub_text:
                 sub_w = max(1, int(probe.textlength(sub_text, font=sub_font)))
                 sa, sd = sub_font.getmetrics()
-                sub_line_h = int((sa + sd) * LINE_SPACING)
+                sub_y_rel, sub_bottom_rel = _minmax_offsets(lines, line_h, caption_font, sub_font, sub_text, sub_gap)
                 stacked_w = max(text_w, sub_w)
-                stacked = Image.new("RGBA", (stacked_w, text_h + sub_gap + sub_line_h), (0, 0, 0, 0))
+                stacked = Image.new("RGBA", (stacked_w, max(text_h, sub_bottom_rel) + 2), (0, 0, 0, 0))
                 stacked.alpha_composite(text_img, (0, 0))
                 sx = {"L": 0, "R": stacked_w - sub_w}.get(sub_align, (stacked_w - sub_w) // 2)
-                ImageDraw.Draw(stacked).text((sx, text_h + sub_gap), sub_text, font=sub_font,
+                ImageDraw.Draw(stacked).text((sx, sub_y_rel), sub_text, font=sub_font,
                                              fill=(255, 255, 255, int(alpha * 0.85)))
                 text_img, text_w, text_h = stacked, stacked.width, stacked.height
 
