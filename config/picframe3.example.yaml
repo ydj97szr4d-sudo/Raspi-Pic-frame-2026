@@ -539,6 +539,10 @@ video_proxy:
 
 # The weather caption and its idle-countdown dot grid.
 overlay:
+  # Type size of the weather line in pixels at 1080p. 0 keeps the automatic
+  # size (34% of the frame's clock size). The high/low line under it scales
+  # off this size too.
+  font_size: 0
   # Dots in the idle-countdown grid, arranged as a square — use a perfect
   # square (4, 9, 16, 25…). 16 draws a 4×4 grid.
   dot_count: 16

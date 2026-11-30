@@ -301,6 +301,7 @@ The weather caption and its idle-countdown dot grid.
 
 | key | type | default | |
 |---|---|---|---|
+| `font_size` | integer | `0` | Type size of the weather line in pixels at 1080p. 0 keeps the automatic size (34% of the frame's clock size). The high/low line under it scales off this size too. |
 | `dot_count` | integer | `16` | Dots in the idle-countdown grid, arranged as a square — use a perfect square (4, 9, 16, 25…). 16 draws a 4×4 grid. |
 | `gap_to_text` | integer | `14` | Gap, in pixels, between the dot grid and the weather caption text it sits beside. *(advanced)* |
 | `show_minmax` | boolean | `True` | Show today's highest and lowest outdoor temperature so far in a smaller line under the weather line. Measured by the outdoor sensor (OpenWeather when the sensor is silent) and reset at midnight. |

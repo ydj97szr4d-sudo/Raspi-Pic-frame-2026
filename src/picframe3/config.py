@@ -526,6 +526,10 @@ class OverlayConfig:
     long it takes to empty.
     """
 
+    #: Type size of the weather line, in pixels at 1080p. 0 (default) keeps
+    #: the automatic size: 34% of viewer.clock_size. The high/low line under
+    #: it scales off whichever size this ends up as.
+    font_size: int = 0
     #: Dots in the countdown grid. Arranged as a square, so this should be a
     #: perfect square (4, 9, 16, 25...); 16 draws a 4x4 grid.
     dot_count: int = 16

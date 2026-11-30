@@ -199,6 +199,7 @@ MAX_WIDTH_FRAC = 0.45       # overlays.py: max_width=int(w * 0.45)
 
 #: Used only if config.yaml has no "overlay" section yet.
 DEFAULT_OVERLAY_SETTINGS = {
+    "font_size": 0,           # weather line text size in px; 0 = automatic (from viewer.clock_size)
     "dot_count": 16,          # 4x4 grid
     "gap_to_text": 14,        # px between the dot grid and the start of the text
     "show_minmax": True,      # today's high/low under the weather line
@@ -1919,12 +1920,15 @@ def write_overlay(line_text, filled_dots):
     global _last_canvas_bytes
     overlay_settings = load_overlay_settings()
     caption_font_path = _resolve_font(overlay_settings.get("font_family", ""))
+    # overlay.font_size > 0 sets the weather line's size directly; 0 keeps the
+    # original behaviour of scaling off viewer.clock_size.
+    own_size = int(overlay_settings.get("font_size", 0) or 0)
+    caption_px = max(8, own_size) if own_size > 0 else max(11, int(CLOCK_SIZE * EXTRA_SCALE))
     try:
-        caption_font = ImageFont.truetype(caption_font_path, max(11, int(CLOCK_SIZE * EXTRA_SCALE)))
+        caption_font = ImageFont.truetype(caption_font_path, caption_px)
     except OSError:
         caption_font = ImageFont.truetype(
-            "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
-            max(11, int(CLOCK_SIZE * EXTRA_SCALE)))
+            "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", caption_px)
 
     canvas = _LayoutCanvas()      # records each widget; drawn for real at the end
     alpha = int(255 * max(0.0, min(1.0, CLOCK_OPACITY)))
