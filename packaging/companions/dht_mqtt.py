@@ -199,6 +199,8 @@ MAX_WIDTH_FRAC = 0.45       # overlays.py: max_width=int(w * 0.45)
 DEFAULT_OVERLAY_SETTINGS = {
     "dot_count": 16,          # 4x4 grid
     "gap_to_text": 14,        # px between the dot grid and the start of the text
+    "show_minmax": True,      # today's high/low under the weather line
+    "minmax_size_pct": 72,    # its text size, % of the weather line's
     "filled_alpha": 235,
     "unfilled_alpha": 60,
     "background_color": [0, 0, 0],
@@ -225,6 +227,67 @@ def load_overlay_settings():
         return settings
     settings.update(cfg.get("overlay") or {})
     return settings
+
+
+# ---------------------------------------------------------------------
+# Today's outdoor high and low. Tracked from whatever the loop treats as
+# "outside" (the outdoor sensor, or OpenWeather when it is silent), kept
+# for the calendar day and reset at midnight. Saved to a small file so a
+# restart (or a power cut) at 3pm does not forget the morning's low.
+MINMAX_FILE = os.path.expanduser("~/outdoor_minmax.json")
+daily_minmax = {"date": None, "min": None, "max": None}
+
+
+def _load_minmax():
+    try:
+        with open(MINMAX_FILE, encoding="utf-8") as f:
+            saved = json.load(f)
+        if saved.get("date") == datetime.date.today().isoformat():
+            daily_minmax.update({k: saved.get(k) for k in ("date", "min", "max")})
+    except (OSError, ValueError):
+        pass
+
+
+def note_outside_temperature(value):
+    """Fold one outside reading into today's high/low. Returns True when
+    either changed."""
+    if value is None:
+        return False
+    today = datetime.date.today().isoformat()
+    changed = False
+    if daily_minmax["date"] != today:
+        daily_minmax.update({"date": today, "min": value, "max": value})
+        changed = True
+    else:
+        if daily_minmax["min"] is None or value < daily_minmax["min"]:
+            daily_minmax["min"] = value
+            changed = True
+        if daily_minmax["max"] is None or value > daily_minmax["max"]:
+            daily_minmax["max"] = value
+            changed = True
+    if changed:
+        try:
+            tmp = MINMAX_FILE + ".tmp"
+            with open(tmp, "w", encoding="utf-8") as f:
+                json.dump(daily_minmax, f)
+            os.replace(tmp, MINMAX_FILE)
+        except OSError:
+            pass
+    return changed
+
+
+def minmax_line():
+    """"Today  Max 27°C|Min 14°C", or None before the first reading (or
+    when yesterday's numbers are all there is)."""
+    if daily_minmax["date"] != datetime.date.today().isoformat():
+        return None
+    lo, hi = daily_minmax["min"], daily_minmax["max"]
+    if lo is None or hi is None:
+        return None
+    return f"Today  Max {hi:.0f}°C|Min {lo:.0f}°C"
+
+
+_load_minmax()
 
 
 #: Used only if config.yaml has no "calendar" section yet.
@@ -1710,7 +1773,7 @@ def _wrap_text(draw, text, font, max_width):
     return lines
 
 
-def _caption_box(text, font):
+def _caption_box(text, font, extra_h=0):
     """Where PicFrame3's native caption line would be drawn (BR position,
     which is what this config uses), replicating gfx/overlays.py:clock()."""
     probe = ImageDraw.Draw(Image.new("RGBA", (1, 1)))
@@ -1719,7 +1782,7 @@ def _caption_box(text, font):
     ascent, descent = font.getmetrics()
     line_h = int((ascent + descent) * LINE_SPACING)
     width = max(1, int(max(probe.textlength(ln, font=font) for ln in lines))) + PAD * 2
-    height = line_h * len(lines) + PAD * 2
+    height = line_h * len(lines) + PAD * 2 + extra_h
     dx = int(SCREEN_W * CLOCK_OFFSET_PCT[0] / 100)
     dy = int(SCREEN_H * CLOCK_OFFSET_PCT[1] / 100)
     right_edge = SCREEN_W - dx
@@ -1774,6 +1837,15 @@ def write_overlay(line_text, filled_dots):
     canvas = Image.new("RGBA", (SCREEN_W, SCREEN_H), (0, 0, 0, 0))
     alpha = int(255 * max(0.0, min(1.0, CLOCK_OPACITY)))
 
+    # The smaller high/low line that goes under the weather line.
+    sub_text = minmax_line() if overlay_settings.get("show_minmax", True) else None
+    sub_font = None
+    if sub_text:
+        sub_px = max(9, round(caption_font.size * max(40, min(120, int(
+            overlay_settings.get("minmax_size_pct", 72)))) / 100))
+        sub_font = caption_font.font_variant(size=sub_px)
+    sub_gap = max(2, round(caption_font.size * 0.12))
+
     write_calendar(canvas)
     write_clock(canvas)
     write_status(canvas)
@@ -1787,12 +1859,26 @@ def write_overlay(line_text, filled_dots):
             # Original look -- drop-shadowed text, no panel, dot grid
             # positioned to its left. Unchanged, so an install that never
             # touches overlay.background_opacity sees no visual change.
-            left, top, width, height, lines, line_h = _caption_box(line_text, caption_font)
+            sub_h = 0
+            if sub_text:
+                sa, sd = sub_font.getmetrics()
+                sub_h = sub_gap + int((sa + sd) * LINE_SPACING)
+            left, top, width, height, lines, line_h = _caption_box(
+                line_text, caption_font, extra_h=sub_h)
+            if sub_text:
+                probe_w = ImageDraw.Draw(Image.new("RGBA", (1, 1))).textlength(sub_text, font=sub_font)
+                if int(probe_w) + PAD * 2 > width:       # keep the line inside the box
+                    left -= int(probe_w) + PAD * 2 - width
+                    width = int(probe_w) + PAD * 2
 
             cap_img = Image.new("RGBA", (width, height), (0, 0, 0, 0))
             cdraw = ImageDraw.Draw(cap_img)
             for i, ln in enumerate(lines):
                 cdraw.text((PAD, PAD + i * line_h), ln, font=caption_font, fill=(255, 255, 255, alpha))
+            main_ink = cap_img.getbbox()     # the weather line alone, for centring the dots on it
+            if sub_text:
+                cdraw.text((PAD, PAD + line_h * len(lines) + sub_gap), sub_text,
+                           font=sub_font, fill=(255, 255, 255, int(alpha * 0.85)))
             shadow_mask = cap_img.split()[-1].filter(ImageFilter.GaussianBlur(SHADOW_RADIUS))
             shadow = Image.new("RGBA", cap_img.size, (0, 0, 0, 0))
             shadow.putalpha(shadow_mask.point(lambda v: int(v * SHADOW_OPACITY)))
@@ -1820,7 +1906,7 @@ def write_overlay(line_text, filled_dots):
                 # descenders), so centering on the box put the grid visibly
                 # low relative to what a reader actually sees. Using the ink
                 # bbox instead is correct for one line and for several.
-                ink_bbox = cap_img.getbbox()
+                ink_bbox = main_ink
                 if ink_bbox is not None:
                     ink_center = (ink_bbox[1] + ink_bbox[3]) // 2
                 else:
@@ -1847,6 +1933,17 @@ def write_overlay(line_text, filled_dots):
             for i, ln in enumerate(lines):
                 tdraw.text((0, i * line_h), ln, font=caption_font, fill=(255, 255, 255, alpha))
 
+            main_ink = text_img.getbbox()    # the weather line alone, for centring the dots on it
+            if sub_text:
+                sub_w = max(1, int(probe.textlength(sub_text, font=sub_font)))
+                sa, sd = sub_font.getmetrics()
+                sub_line_h = int((sa + sd) * LINE_SPACING)
+                stacked = Image.new("RGBA", (max(text_w, sub_w), text_h + sub_gap + sub_line_h), (0, 0, 0, 0))
+                stacked.alpha_composite(text_img, (0, 0))
+                ImageDraw.Draw(stacked).text((0, text_h + sub_gap), sub_text, font=sub_font,
+                                             fill=(255, 255, 255, int(alpha * 0.85)))
+                text_img, text_w, text_h = stacked, stacked.width, stacked.height
+
             grid_img = None
             if filled_dots is not None:
                 side = max(1, round(overlay_settings["dot_count"] ** 0.5))
@@ -1867,9 +1964,10 @@ def write_overlay(line_text, filled_dots):
             text_y = (combined_h - text_h) // 2
             content.alpha_composite(text_img, (text_x, text_y))
             if grid_img is not None:
-                # Centered on the text's own ink (same reasoning as the
-                # panel-off branch above), not on text_h's nominal box.
-                ink_bbox = text_img.getbbox()
+                # Centered on the weather line's own ink (same reasoning as
+                # the panel-off branch above), not on text_h's nominal box
+                # and not on the high/low line beneath it.
+                ink_bbox = main_ink
                 if ink_bbox is not None:
                     ink_center = text_y + (ink_bbox[1] + ink_bbox[3]) // 2
                 else:
@@ -2093,6 +2191,8 @@ try:
                     outside, source = new, "OpenWeather"
                     client.publish(TOPIC_OUT, f"{outside}", retain=True)
                 last_weather = time.monotonic()
+
+        note_outside_temperature(outside)
 
         try:
             temperature = sensor.temperature

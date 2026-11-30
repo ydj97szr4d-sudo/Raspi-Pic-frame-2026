@@ -166,8 +166,10 @@ class ViewerConfig:
     #: right on top of anything else anchored to the bottom of the screen --
     #: a weather or status overlay from a companion script, say. 0 (the
     #: original behaviour) leaves it flush with the bottom edge, same as a
-    #: single photo's caption.
-    pair_text_bottom_margin: int = 0
+    #: single photo's caption. The default clears the two-line weather panel
+    #: (temperatures, then today's high/low) at 1080p; set 0 if nothing else
+    #: sits along the bottom, or raise it on a larger screen.
+    pair_text_bottom_margin: int = 120
     text_scrim: float = 0.5
     #: A rounded translucent panel behind the caption text, sized to the text
     #: itself rather than the full width (unlike text_scrim's gradient band
@@ -530,6 +532,12 @@ class OverlayConfig:
     #: Gap, in pixels, between the dot grid and the weather caption text it
     #: sits beside.
     gap_to_text: int = 14
+    #: A second, smaller line under the weather line: today's highest and
+    #: lowest outdoor temperature so far (from the outdoor sensor, or
+    #: OpenWeather when the sensor is silent), reset at midnight.
+    show_minmax: bool = True
+    #: Size of that line as a percentage of the weather line's text size.
+    minmax_size_pct: int = 72
     #: Opacity of a dot still representing time left, 0-255.
     filled_alpha: int = 235
     #: Opacity of a dot already counted down, 0-255.

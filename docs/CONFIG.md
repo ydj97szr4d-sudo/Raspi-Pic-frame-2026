@@ -91,7 +91,7 @@ How a picture is composed on screen, and what is written over it.
 | `text_opacity` | number | `1.0` | 0–1. *(advanced)* |
 | `text_margin_x` | integer | `64` | Gap from the side of the screen to the caption. *(advanced)* |
 | `text_margin_y` | integer | `36` | Gap above and below the caption inside its band. *(advanced)* |
-| `pair_text_bottom_margin` | integer | `0` | Lift a portrait pair's caption band this many pixels clear of the very bottom of the screen. A pair's captions always span the full width at the bottom (text_position does not apply to them), which can land on top of anything else anchored to the bottom edge — a weather or status overlay from a companion script, say. 0 leaves it flush with the edge, as before. |
+| `pair_text_bottom_margin` | integer | `120` | Lift a portrait pair's caption band this many pixels clear of the very bottom of the screen. A pair's captions always span the full width at the bottom (text_position does not apply to them), which can land on top of anything else anchored to the bottom edge — a weather or status overlay from a companion script, say. The default clears the weather panel at 1080p; 0 leaves it flush with the edge. |
 | `text_scrim` | number | `0.5` | Darkening behind the caption so it stays legible over a bright picture. 0–1. |
 | `text_panel_opacity` | number | `0.0` | A rounded panel behind the caption text, sized to the text itself rather than the full width (unlike the darkening above) — the same look the calendar/clock/status overlay widgets have. 0 (default) draws no panel; the two can be used together. |
 | `text_panel_color` | list of integers | `[0, 0, 0]` | Red, green, blue, 0–255. |
@@ -303,6 +303,8 @@ The weather caption and its idle-countdown dot grid.
 |---|---|---|---|
 | `dot_count` | integer | `16` | Dots in the idle-countdown grid, arranged as a square — use a perfect square (4, 9, 16, 25…). 16 draws a 4×4 grid. |
 | `gap_to_text` | integer | `14` | Gap, in pixels, between the dot grid and the weather caption text it sits beside. *(advanced)* |
+| `show_minmax` | boolean | `True` | Show today's highest and lowest outdoor temperature so far in a smaller line under the weather line. Measured by the outdoor sensor (OpenWeather when the sensor is silent) and reset at midnight. |
+| `minmax_size_pct` | integer | `72` | Size of the high/low line as a percentage of the weather line's text size. |
 | `filled_alpha` | integer | `235` | Opacity (0–255) of a dot that still represents time left before the screen sleeps. *(advanced)* |
 | `unfilled_alpha` | integer | `60` | Opacity (0–255) of a dot already counted down. *(advanced)* |
 | `background_color` | list of integers | `[0, 0, 0]` | Red, green, blue, 0–255. The panel drawn behind the weather caption and its dot grid together — the same look the calendar/clock/status widgets have. |
