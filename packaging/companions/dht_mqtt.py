@@ -4,6 +4,7 @@ import io
 import json
 import math
 import os
+import subprocess
 import threading
 import time
 import urllib.request
@@ -2352,6 +2353,87 @@ def on_message(client, userdata, msg):
         tm_backup["gb_total"] = value
         tm_backup["time"] = time.monotonic()
 
+
+# ---- Pi health logger -------------------------------------------------
+# One line a minute to a file that survives reboots, so a surprise reboot
+# can be explained afterwards (power dip, overheating, drive drop-out).
+HEALTH_FILE = os.path.expanduser("~/pi_health.log")
+HEALTH_MAX_BYTES = 512 * 1024
+HEALTH_INTERVAL = 60
+TOPIC_PI_TEMP = "home/frame/cpu_temp"
+TOPIC_PI_THROTTLED = "home/frame/throttled"
+TOPIC_PI_UPTIME = "home/frame/uptime_s"
+THROTTLE_FLAGS = (
+    (0, "undervoltage now"), (1, "freq capped now"), (2, "throttled now"),
+    (3, "soft temp limit now"), (16, "undervoltage since boot"),
+    (17, "freq capped since boot"), (18, "throttled since boot"),
+    (19, "soft temp limit since boot"),
+)
+
+
+def decode_throttled(value):
+    """Names of the flags set in a `vcgencmd get_throttled` value."""
+    return [name for bit, name in THROTTLE_FLAGS if value & (1 << bit)]
+
+
+def _vcgencmd(*args):
+    try:
+        return subprocess.run(("vcgencmd",) + args, capture_output=True,
+                              text=True, timeout=5).stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        return ""
+
+
+def read_pi_health():
+    """dict(temp, throttled, uptime, load, mem_mb); None where unavailable."""
+    h = {"temp": None, "throttled": None, "uptime": None, "load": None, "mem_mb": None}
+    out = _vcgencmd("measure_temp")            # temp=48.3'C
+    try:
+        h["temp"] = float(out.split("=")[1].split("'")[0])
+    except (IndexError, ValueError):
+        pass
+    out = _vcgencmd("get_throttled")           # throttled=0x0
+    try:
+        h["throttled"] = int(out.split("=")[1], 16)
+    except (IndexError, ValueError):
+        pass
+    try:
+        with open("/proc/uptime") as f:
+            h["uptime"] = int(float(f.read().split()[0]))
+        h["load"] = os.getloadavg()[0]
+        with open("/proc/meminfo") as f:
+            for row in f:
+                if row.startswith("MemAvailable:"):
+                    h["mem_mb"] = int(row.split()[1]) // 1024
+    except (OSError, ValueError, IndexError):
+        pass
+    return h
+
+
+def format_health_line(h, when=None):
+    when = when or datetime.datetime.now().isoformat(timespec="seconds")
+    t = "--" if h["temp"] is None else f"{h['temp']:.1f}"
+    th = "--" if h["throttled"] is None else f"0x{h['throttled']:x}"
+    flags = decode_throttled(h["throttled"] or 0)
+    return (f"{when} temp={t}C throttled={th} uptime={h['uptime']}s "
+            f"load={h['load'] if h['load'] is None else round(h['load'], 2)} "
+            f"mem_free={h['mem_mb']}MB" + (f" FLAGS: {', '.join(flags)}" if flags else ""))
+
+
+def append_health_line(line, path=None, max_bytes=None):
+    path = path or HEALTH_FILE
+    max_bytes = max_bytes or HEALTH_MAX_BYTES
+    try:
+        if os.path.getsize(path) > max_bytes:
+            os.replace(path, path + ".1")
+    except OSError:
+        pass
+    try:
+        with open(path, "a", encoding="utf-8") as f:
+            f.write(line + "\n")
+    except OSError as exc:
+        print(f"Health log write failed: {exc}", flush=True)
+
 STATE_TOPIC = _picframe_state_topic()
 
 client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2)
@@ -2364,6 +2446,8 @@ outside = None
 source = None
 last_weather = -WEATHER_INTERVAL   # forces a fetch when the sensor is not available
 minmax_published = None            # (min, max) last sent to MQTT
+last_health = -HEALTH_INTERVAL
+append_health_line(f"{datetime.datetime.now().isoformat(timespec='seconds')} companion started")
 
 try:
     while True:
@@ -2387,6 +2471,17 @@ try:
                     outside, source = new, "OpenWeather"
                     client.publish(TOPIC_OUT, f"{outside}", retain=True)
                 last_weather = time.monotonic()
+
+        if now - last_health >= HEALTH_INTERVAL:
+            last_health = now
+            health = read_pi_health()
+            append_health_line(format_health_line(health))
+            if health["temp"] is not None:
+                client.publish(TOPIC_PI_TEMP, f"{health['temp']:.1f}", retain=True)
+            if health["throttled"] is not None:
+                client.publish(TOPIC_PI_THROTTLED, f"0x{health['throttled']:x}", retain=True)
+            if health["uptime"] is not None:
+                client.publish(TOPIC_PI_UPTIME, f"{health['uptime']}", retain=True)
 
         if note_outside_temperature(outside) or minmax_published != (daily_minmax["min"], daily_minmax["max"]):
             if daily_minmax["min"] is not None and daily_minmax["date"] == datetime.date.today().isoformat():
