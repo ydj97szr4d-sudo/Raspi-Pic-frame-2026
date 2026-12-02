@@ -14,7 +14,7 @@ def _load():
     text = SRC.read_text(encoding="utf-8")
     a = text.index("# ---- Pi health logger")
     b = text.index("STATE_TOPIC = _picframe_state_topic()")
-    ns: dict = {"os": os, "subprocess": subprocess, "datetime": datetime}
+    ns: dict = {"socket": __import__("socket"), "os": os, "subprocess": subprocess, "datetime": datetime}
     exec(compile(text[a:b], str(SRC), "exec"), ns)
     return ns
 
@@ -46,3 +46,19 @@ def test_read_health_without_vcgencmd():
     h = ns["read_pi_health"]()
     assert h["temp"] is None and h["throttled"] is None
     assert "--" in ns["format_health_line"](h)
+
+
+def test_statsd_lines_and_send():
+    import socket
+    ns = _load()
+    h = {"temp": 48.3, "throttled": 0x10001, "uptime": 90, "load": 0.1, "mem_mb": 1500}
+    lines = ns["statsd_lines"](h)
+    assert "picframe.cpu_temp:48.3|g" in lines
+    assert "picframe.undervoltage_now:1|g" in lines
+    assert "picframe.undervoltage_since_boot:1|g" in lines
+    rx = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    rx.bind(("127.0.0.1", 0))
+    rx.settimeout(2)
+    ns["send_statsd"](h, addr=rx.getsockname())
+    assert b"picframe.uptime_s:90|g" in rx.recv(4096)
+    rx.close()

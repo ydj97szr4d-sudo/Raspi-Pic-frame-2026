@@ -4,6 +4,7 @@ import io
 import json
 import math
 import os
+import socket
 import subprocess
 import threading
 import time
@@ -2420,6 +2421,39 @@ def format_health_line(h, when=None):
             f"mem_free={h['mem_mb']}MB" + (f" FLAGS: {', '.join(flags)}" if flags else ""))
 
 
+NETDATA_STATSD = ("127.0.0.1", 8125)   # Netdata's built-in StatsD listener
+
+
+def statsd_lines(h):
+    """StatsD gauges for Netdata: picframe.cpu_temp, .throttled_now, etc."""
+    out = []
+    if h["temp"] is not None:
+        out.append(f"picframe.cpu_temp:{h['temp']:.1f}|g")
+    if h["throttled"] is not None:
+        now_bits = h["throttled"] & 0xF
+        since = (h["throttled"] >> 16) & 0xF
+        out.append(f"picframe.throttled_now:{1 if now_bits else 0}|g")
+        out.append(f"picframe.undervoltage_now:{h['throttled'] & 1}|g")
+        out.append(f"picframe.throttled_since_boot:{1 if since else 0}|g")
+        out.append(f"picframe.undervoltage_since_boot:{(h['throttled'] >> 16) & 1}|g")
+    if h["uptime"] is not None:
+        out.append(f"picframe.uptime_s:{h['uptime']}|g")
+    if h["mem_mb"] is not None:
+        out.append(f"picframe.mem_available_mb:{h['mem_mb']}|g")
+    return out
+
+
+def send_statsd(h, addr=None):
+    lines = statsd_lines(h)
+    if not lines:
+        return
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
+            sock.sendto("\n".join(lines).encode(), addr or NETDATA_STATSD)
+    except OSError:
+        pass   # Netdata not installed or not listening
+
+
 def append_health_line(line, path=None, max_bytes=None):
     path = path or HEALTH_FILE
     max_bytes = max_bytes or HEALTH_MAX_BYTES
@@ -2476,6 +2510,7 @@ try:
             last_health = now
             health = read_pi_health()
             append_health_line(format_health_line(health))
+            send_statsd(health)
             if health["temp"] is not None:
                 client.publish(TOPIC_PI_TEMP, f"{health['temp']:.1f}", retain=True)
             if health["throttled"] is not None:
