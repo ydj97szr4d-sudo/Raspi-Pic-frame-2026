@@ -80,10 +80,52 @@ DEFAULT_SETTINGS = {
 }
 # -----------------------------------------------
 
-CEC_CLAIM_CMD = ["cec-ctl", "-d", CEC_DEVICE, "--playback"]
-CEC_ACTIVE_SOURCE_CMD = ["cec-ctl", "-d", CEC_DEVICE, "--to", "0",
-                         "--active-source", f"phys-addr={PHYS_ADDR}"]
-CEC_WAKE_CMD = ["cec-ctl", "-d", CEC_DEVICE, "--to", "0", "--image-view-on"]
+_last_cec_device = CEC_DEVICE   # last device seen with a TV connected
+
+
+def _connected_cec_device():
+    """The /dev/cecN whose HDMI port currently has a display connected, or
+    None. A Pi 4 has one CEC device per micro-HDMI port (vc4-hdmi-0/1 ->
+    connector HDMI-A-1/2), so a fixed device node breaks if the cable is
+    ever moved to the other port."""
+    import glob
+    import re
+    for dev in sorted(glob.glob("/dev/cec*")):
+        try:
+            info = subprocess.run(["cec-ctl", "-d", dev], capture_output=True,
+                                  text=True, timeout=10).stdout
+        except Exception:
+            continue
+        m = re.search(r"Adapter Name\s*:\s*vc4-hdmi-(\d+)", info)
+        if not m:
+            continue
+        port = int(m.group(1)) + 1
+        for status in glob.glob(f"/sys/class/drm/card*-HDMI-A-{port}/status"):
+            try:
+                with open(status) as f:
+                    if f.read().strip() == "connected":
+                        return dev
+            except OSError:
+                pass
+    return None
+
+
+def cec_device():
+    """Device to use now: the one with the TV on it, else the last one that
+    had it, else the installed default."""
+    global _last_cec_device
+    dev = _connected_cec_device()
+    if dev and dev != _last_cec_device:
+        log(f"TV is on {dev} (was {_last_cec_device}); using it for CEC")
+        _last_cec_device = dev
+    return _last_cec_device
+
+
+def cec_commands(dev):
+    return (["cec-ctl", "-d", dev, "--playback"],
+            ["cec-ctl", "-d", dev, "--to", "0", "--active-source",
+             f"phys-addr={PHYS_ADDR}"],
+            ["cec-ctl", "-d", dev, "--to", "0", "--image-view-on"])
 
 
 def load_settings():
@@ -109,20 +151,26 @@ def load_settings():
 def cec_claim_playback():
     """Claim a CEC logical address. Must be redone every boot -- it does
     not persist across a Pi reboot even though the adapter itself does."""
-    log("Claiming CEC logical address (--playback)")
+    dev = cec_device()
+    log(f"Claiming CEC logical address (--playback) on {dev}")
     try:
-        subprocess.run(CEC_CLAIM_CMD, check=False, timeout=10)
+        subprocess.run(cec_commands(dev)[0], check=False, timeout=10)
     except Exception as e:
         log(f"CEC claim failed (continuing anyway): {e}")
 
 
 def wake_tv():
     """The proven two-step wake sequence for this TV: announce ourselves
-    as the active source, then ask it to power on and switch to us."""
-    log("Sending CEC wake sequence (active-source, image-view-on)")
+    as the active source, then ask it to power on and switch to us.
+    Re-claims the playback address first, on whichever port the TV is
+    currently connected to."""
+    dev = cec_device()
+    claim, active, wake = cec_commands(dev)
+    log(f"Sending CEC wake sequence on {dev} (claim, active-source, image-view-on)")
     try:
-        subprocess.run(CEC_ACTIVE_SOURCE_CMD, check=False, timeout=10)
-        subprocess.run(CEC_WAKE_CMD, check=False, timeout=10)
+        subprocess.run(claim, check=False, timeout=10)
+        subprocess.run(active, check=False, timeout=10)
+        subprocess.run(wake, check=False, timeout=10)
     except Exception as e:
         log(f"CEC wake failed: {e}")
 
