@@ -23,10 +23,15 @@ After=systemd-user-sessions.service network.target
 
 # StartLimit* belong to the unit, not the service. In [Service] systemd logs
 # "Unknown key name ... ignoring" and silently applies its own default of 5
-# starts in 10 seconds -- so a config the frame cannot load killed the frame
-# for good instead of being retried ten times over five minutes.
-StartLimitIntervalSec=300
-StartLimitBurst=10
+# starts in 10 seconds.
+#
+# No limit at all (0 = never give up). A frame that cannot start is nearly
+# always waiting for something that will come back by itself -- a television
+# that has dropped its HDMI link while it is off, a drive that has not
+# mounted yet -- and the old "ten tries over five minutes, then stop" left it
+# on a text console until somebody logged in to start it by hand. Retrying
+# every RestartSec costs a second of CPU a time; a dark wall costs more.
+StartLimitIntervalSec=0
 
 [Service]
 Type=simple
@@ -48,7 +53,7 @@ ExecStart=@EXEC@ run
 # command on the API, or MQTT, or a restart.
 
 Restart=always
-RestartSec=5
+RestartSec=10
 # `quit` -- the ESC and Q keys, the API and MQTT action -- means stop, so it
 # exits 143 and this keeps systemd from starting the frame straight back up.
 # Every other exit is a fault and is restarted.

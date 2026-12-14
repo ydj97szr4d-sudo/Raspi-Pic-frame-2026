@@ -343,33 +343,56 @@ class DrmDevice:
         self._flip_since = 0.0
 
     @staticmethod
+    def _card_state(card: str) -> tuple[bool, bool]:
+        """(can it drive a display at all, has it a connected output).
+
+        A Raspberry Pi 4 has two cards: the display controller (vc4), which
+        has connectors, and the 3D engine (v3d), which has none and fails
+        ``drmModeGetResources`` outright.  Which of them is ``card0`` is not
+        fixed from one boot to the next, so the number says nothing.
+        """
+        try:
+            fd = os.open(card, os.O_RDWR | os.O_CLOEXEC)
+        except OSError:
+            return False, False
+        try:
+            res = lib.drmModeGetResources(fd)
+            if not res:
+                return False, False
+            try:
+                count = res.contents.count_connectors
+                for i in range(count):
+                    conn = lib.drmModeGetConnector(fd, res.contents.connectors[i])
+                    if conn:
+                        connected = conn.contents.connection == DRM_MODE_CONNECTED
+                        lib.drmModeFreeConnector(conn)
+                        if connected:
+                            return True, True
+                return count > 0, False
+            finally:
+                lib.drmModeFreeResources(res)
+        finally:
+            os.close(fd)
+
+    @staticmethod
     def _autodetect() -> str:
         import glob
 
         cards = sorted(glob.glob("/dev/dri/card*"))
         if not cards:
             raise FileNotFoundError("no /dev/dri/card* nodes; is a KMS driver loaded?")
+        states = {card: DrmDevice._card_state(card) for card in cards}
         # Prefer a card that actually has a connected output.
         for card in cards:
-            try:
-                fd = os.open(card, os.O_RDWR | os.O_CLOEXEC)
-            except OSError:
-                continue
-            try:
-                res = lib.drmModeGetResources(fd)
-                if res:
-                    try:
-                        for i in range(res.contents.count_connectors):
-                            conn = lib.drmModeGetConnector(fd, res.contents.connectors[i])
-                            if conn:
-                                connected = conn.contents.connection == DRM_MODE_CONNECTED
-                                lib.drmModeFreeConnector(conn)
-                                if connected:
-                                    return card
-                    finally:
-                        lib.drmModeFreeResources(res)
-            finally:
-                os.close(fd)
+            if states[card][1]:
+                return card
+        # Nothing is connected -- a television that has dropped its HDMI link
+        # while it is off looks exactly like this.  Still pick the card that
+        # can drive a display, so the frame waits for the screen to come back
+        # rather than failing on a card that never could.
+        for card in cards:
+            if states[card][0]:
+                return card
         return cards[0]
 
     # -- discovery ---------------------------------------------------------
