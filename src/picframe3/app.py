@@ -566,6 +566,23 @@ class PicFrame:
                     else "Looking in " + ", ".join(self.config.library.picture_folders))
         return message, subtitle
 
+    def on_slide_refreshed(self, group: list[Record]) -> None:
+        """The picture on screen was redrawn after an edit: refresh what describes it."""
+        self._build_info_overlay(group)
+        self._publish()
+
+    async def refresh_if_showing(self, file_id: int) -> bool:
+        """Redraw the picture on screen if it is ``file_id`` (just edited)."""
+        if self.slideshow is None or getattr(self, "renderer", None) is None:
+            return False
+        try:
+            return await self.slideshow.refresh_current(file_id)
+        except Exception:
+            # The edit itself succeeded and is saved; a failed redraw only
+            # means the wall shows the old version until the next slide.
+            _log.exception("could not redraw the edited picture")
+            return False
+
     def on_slide_shown(self, group: list[Record]) -> None:
         """Everything outside the slideshow that a new picture has to touch."""
         self._build_info_overlay(group)
@@ -1419,13 +1436,12 @@ class PicFrame:
         if self.playlist is not None:
             self.playlist.refresh()
         self.invalidate_stats()
-        # If this is the picture on screen right now, its metadata (size,
-        # orientation) is stale until the next slide change picks the fresh
-        # row up -- not fixed here, because rebuilding the texture for a
-        # slide already mid-transition is more machinery than a grid edit
-        # (almost never the one currently showing) is worth.
+        # The rescan above has already written the new size and orientation to
+        # the library, so if this is the picture on screen right now it can be
+        # redrawn from it at once.
         self._dirty = True
-        return {"ok": True, "has_backup": True}
+        redrawn = await self.refresh_if_showing(file_id)
+        return {"ok": True, "has_backup": True, "redrawn": redrawn}
 
     async def undo_edit(self, file_id: int) -> dict[str, Any]:
         """Put back the original bytes from before this file's one live
@@ -1454,7 +1470,8 @@ class PicFrame:
             self.playlist.refresh()
         self.invalidate_stats()
         self._dirty = True
-        return {"ok": True}
+        redrawn = await self.refresh_if_showing(file_id)
+        return {"ok": True, "redrawn": redrawn}
 
     async def set_focus_point(self, file_id: int,
                               point: tuple[float, float] | None,
@@ -1482,11 +1499,11 @@ class PicFrame:
             if abs(zoom - 1.0) < 0.005:
                 zoom = None
         self.library.set_focus_point(file_id, point, zoom)
-        # Same caveat edit_photo's own docstring makes: if this is the
-        # picture on screen right now, it keeps today's crop until the next
-        # slide change picks the fresh row up.
+        # If this is the picture on screen right now, redraw it with the new
+        # framing straight away rather than at the next slide change.
         self._dirty = True
-        return {"ok": True}
+        redrawn = await self.refresh_if_showing(file_id)
+        return {"ok": True, "redrawn": redrawn}
 
     async def _restore_removed(self, stored_as: str) -> dict[str, Any]:
         """Put a removed picture back where it came from.

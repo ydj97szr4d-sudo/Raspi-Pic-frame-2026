@@ -821,7 +821,7 @@ async function doEdit(op, params) {
     editorPhoto = record;
     $("#editor-img").src = thumbUrl(record);
     $("#editor-note").className = "muted note";
-    $("#editor-note").textContent = "Saved.";
+    $("#editor-note").textContent = record.on_frame ? "Saved — updated on the frame." : "Saved.";
     cropCancel();
     recentreCancel();
     refreshUndoButton();
@@ -1142,7 +1142,7 @@ async function saveFocus(framing) {
     });
     editorPhoto = record;
     $("#editor-note").className = "muted note";
-    $("#editor-note").textContent = "Saved.";
+    $("#editor-note").textContent = record.on_frame ? "Saved — updated on the frame." : "Saved.";
     recentreCancel();
   } catch (err) {
     $("#editor-note").className = "muted note is-error";

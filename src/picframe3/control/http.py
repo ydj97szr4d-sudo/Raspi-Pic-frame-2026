@@ -898,7 +898,8 @@ class HttpServer:
             record = await _in_thread(self.app.library.get, file_id)
             if record is None:
                 raise HTTPException(404, "not found")
-            return {**_summary(record), "has_backup": True}
+            return {**_summary(record), "has_backup": True,
+                    "on_frame": bool(result.get("redrawn"))}
 
         @api.post("/api/library/photo/{file_id}/focus", dependencies=guard)
         async def set_focus(file_id: int, body: FocusBody):
@@ -913,7 +914,7 @@ class HttpServer:
             record = await _in_thread(self.app.library.get, file_id)
             if record is None:
                 raise HTTPException(404, "not found")
-            return _summary(record)
+            return {**_summary(record), "on_frame": bool(result.get("redrawn"))}
 
         @api.post("/api/library/photo/{file_id}/undo-edit", dependencies=guard)
         async def undo_edit(file_id: int):
@@ -923,7 +924,7 @@ class HttpServer:
             record = await _in_thread(self.app.library.get, file_id)
             if record is None:
                 raise HTTPException(404, "not found")
-            return _summary(record)
+            return {**_summary(record), "on_frame": bool(result.get("redrawn"))}
 
         @api.get("/api/library/photo/{file_id}/edit-status", dependencies=guard)
         async def edit_status(file_id: int):

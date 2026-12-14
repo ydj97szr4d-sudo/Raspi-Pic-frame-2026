@@ -217,12 +217,49 @@ class SlideshowController:
                 return
             self._show(group, prepared)
 
-    def _show(self, group: list[Record], prepared, *, initial: bool = False) -> None:
+    async def refresh_current(self, file_id: int) -> bool:
+        """Draw the picture on screen again, from its freshly saved state.
+
+        For when the picture being shown has just been edited -- recentred,
+        rotated, cropped, an edit undone.  Without this the wall carried on
+        showing the old version until the next slide, which is exactly when
+        nobody is looking at the thing they just changed.
+
+        Does nothing (and says so) unless ``file_id`` is on screen now.  It is a
+        redraw, not a new slide: the slide keeps its place in the clock, is not
+        counted as played again, and the next picture is not re-fetched.
+        Returns whether it redrew.
+        """
+        async with self._lock:
+            if not any(record.id == file_id for record in self.current):
+                return False
+            # Fresh rows: the edit has already been written to the library, and
+            # the records held here are the ones from before it.
+            group = [self.library.get(record.id) or record for record in self.current]
+            if any(record.is_video for record in group):
+                return False
+            try:
+                prepared = await self.loader.load([record.as_meta() for record in group])
+            except TooLargeToDecode:
+                return False
+            if prepared is None:
+                _log.warning("could not redraw %s after the edit", group[0].path)
+                return False
+            self._show(group, prepared, refresh=True)
+            return True
+
+    def _show(self, group: list[Record], prepared, *, initial: bool = False,
+              refresh: bool = False) -> None:
         """Put a prepared group on screen and start its clock.
 
         Everything that has to be true of a slide happens here and only here:
         the texture, the Ken Burns pan, the transition, the play count, the
         caption, the place name and the prefetch of whatever is next.
+
+        ``refresh`` is the one exception: the same picture, redrawn after an
+        edit.  It keeps the slide's clock, skips the play count and the
+        prefetch, and uses a short fade whatever transition is configured, so
+        the change is seen but does not look like the slideshow moving on.
         """
         cfg = self.config
         self.placeholder_shown = False
@@ -233,6 +270,9 @@ class SlideshowController:
             prepared.image, srgb=True, mipmap=not prepared.is_video
         )
         duration = self.slide_duration(group)
+        if refresh:
+            # What is left of this slide's time, not a fresh interval.
+            duration = max(1.0, self.next_change_at - time.monotonic())
         if kenburns:
             slide = Slide.with_random_pan(
                 texture, duration=duration, zoom=cfg.slideshow.kenburns_zoom
@@ -240,6 +280,12 @@ class SlideshowController:
         else:
             slide = Slide(texture, fit="cover", duration=duration)
         slide.meta = prepared
+        if refresh:
+            self.renderer.show(slide, transition="fade",
+                               duration=min(0.6, cfg.slideshow.transition_time or 0.6))
+            self.frame.mark_dirty()
+            self.frame.on_slide_refreshed(group)
+            return
         self.renderer.show(
             slide,
             transition=cfg.slideshow.transition,
