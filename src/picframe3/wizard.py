@@ -44,6 +44,9 @@ SYNC_POLKIT_RULE = "/etc/polkit-1/rules.d/60-picframe3-syncthing.rules"
 SYNC_HELPER = "/usr/local/lib/picframe3/syncthing-helper"
 SYNC_ON_UNIT = "/etc/systemd/system/picframe3-syncthing-on@.service"
 SYNC_OFF_UNIT = "/etc/systemd/system/picframe3-syncthing-off@.service"
+UPDATE_POLKIT_RULE = "/etc/polkit-1/rules.d/65-picframe3-update.rules"
+UPDATE_HELPER = "/usr/local/lib/picframe3/update-helper"
+UPDATE_UNIT = "/etc/systemd/system/picframe3-update@.service"
 SAMBA_CONF = "/etc/samba/smb.conf"
 SAMBA_BEGIN = "# >>> picframe3 >>>"
 SAMBA_END = "# <<< picframe3 <<<"
@@ -429,6 +432,7 @@ def setup_syncthing(config: Config, user: str) -> bool:
              "anything back.")
 
     install_sync_support(user)
+    install_update_support(user)
 
     if shutil.which("syncthing") is None:
         say("   Installing Syncthing \u2014 a minute or two\u2026")
@@ -871,6 +875,7 @@ def install_service(user: str, venv_bin: Path | None) -> bool:
     install_network_rule(user)
     install_power_rule(user)
     install_sync_support(user)
+    install_update_support(user)
     return True
 
 
@@ -1075,6 +1080,38 @@ def install_sync_support(user: str) -> bool:
                              SYNC_POLKIT_RULE):
             say(f"{YELLOW}   ! Could not write {SYNC_POLKIT_RULE}; Syncthing "
                 f"will have to be switched on from a terminal.{RESET}")
+            ok = False
+    return ok
+
+
+def install_update_support(user: str) -> bool:
+    """Install what the settings page's Update button needs.
+
+    Three fixed files, same shape as the Syncthing switch: a helper that only
+    knows "run" for one user, the oneshot unit that runs it as root, and a
+    polkit rule naming exactly that one unit for this one user.  The frame
+    cannot choose what the update does or where it reads from -- the helper
+    takes the source tree from a record the installer wrote -- so an
+    open-on-the-LAN settings page can offer "Update" without being able to run
+    anything else as root.
+
+    Installed by every setup run so an existing frame gets the button on its
+    next update.
+    """
+    ok = True
+    if not write_as_root(packaged("update-helper.sh"), UPDATE_HELPER, mode="0755"):
+        say(f"{YELLOW}   ! Could not write {UPDATE_HELPER}{RESET}")
+        ok = False
+    if not write_as_root(packaged("picframe3-update@.service"), UPDATE_UNIT):
+        say(f"{YELLOW}   ! Could not write {UPDATE_UNIT}{RESET}")
+        ok = False
+    if shutil.which("systemctl"):
+        run_root(["systemctl", "daemon-reload"])
+    if os.path.isdir("/etc/polkit-1") or shutil.which("pkaction"):
+        if not write_as_root(_rule_for(user, "65-picframe3-update.rules"),
+                             UPDATE_POLKIT_RULE):
+            say(f"{YELLOW}   ! Could not write {UPDATE_POLKIT_RULE}; the Update "
+                f"button will not work (run update.sh from a terminal).{RESET}")
             ok = False
     return ok
 
@@ -1366,6 +1403,7 @@ def run(config_path: str | None = None, *, venv_bin: str | None = None,
         install_network_rule(user)
         install_power_rule(user)
         install_sync_support(user)
+        install_update_support(user)
         install_date_languages(config)
         if shutil.which("systemctl") and Path("/run/systemd/system").exists():
             if write_service_unit(user, Path(venv_bin) if venv_bin else None):

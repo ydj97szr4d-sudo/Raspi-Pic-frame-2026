@@ -893,3 +893,17 @@ pre { white-space: pre-wrap; font-size: 12.5px; }
   text-align: center;
   vertical-align: baseline;
 }
+
+/* ---- the Update button's progress ---- */
+.update-panel { max-height: 90vh; }
+.update-status { padding: 10px 20px 0; margin: 0; font-size: 13.5px; }
+.update-status.is-ok { color: var(--ok, #1a7f37); font-weight: 600; }
+.update-status.is-bad { color: var(--danger); font-weight: 600; }
+.update-log {
+  flex: 1 1 auto; min-height: 160px; overflow: auto; margin: 10px 20px;
+  padding: 12px; background: var(--panel); color: var(--text);
+  border: 1px solid var(--line);
+  font: 12.5px/1.45 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  white-space: pre-wrap; word-break: break-word;
+}
+.update-foot { padding: 0 20px 16px; display: flex; gap: 8px; }

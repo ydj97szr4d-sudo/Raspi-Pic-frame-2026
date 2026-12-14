@@ -104,6 +104,9 @@ packages = ["src/picframe3"]
 "packaging/picframe3-syncthing-on@.service" = "picframe3/data/picframe3-syncthing-on@.service"
 "packaging/picframe3-syncthing-off@.service" = "picframe3/data/picframe3-syncthing-off@.service"
 "packaging/syncthing-helper.sh" = "picframe3/data/syncthing-helper.sh"
+"packaging/65-picframe3-update.rules" = "picframe3/data/65-picframe3-update.rules"
+"packaging/picframe3-update@.service" = "picframe3/data/picframe3-update@.service"
+"packaging/update-helper.sh" = "picframe3/data/update-helper.sh"
 
 [tool.hatch.build.targets.sdist]
 include = ["src", "packaging", "config", "docs", "tests", "tools", "README.md",

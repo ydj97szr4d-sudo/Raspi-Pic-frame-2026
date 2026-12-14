@@ -264,6 +264,17 @@ fi
 $SUDO ln -sfn "$VENV/bin/picframe3" "$SHIM"
 ok "$("$VENV/bin/picframe3" --version) installed, 'picframe3' on your PATH"
 
+# Remember where this source tree is, so the settings page's Update button
+# (a separate root unit that has no idea where the tree was cloned) can find
+# it. Only a real tree is recorded: a piped or downloaded install has none.
+if [ "$MODE" = "tree" ]; then
+  mkdir -p "$(dirname "$CONFIG")"
+  printf '%s\n' "$SOURCE" > "$(dirname "$CONFIG")/source_tree"
+  if [ "$(id -u)" -eq 0 ]; then
+    chown "$RUN_USER" "$(dirname "$CONFIG")" "$(dirname "$CONFIG")/source_tree" 2>/dev/null || true
+  fi
+fi
+
 # ---------------------------------------------------------- 4. face detection
 # Only does anything if the `faces` extra (opencv-python-headless) actually
 # got installed above -- see fetch_face_model.sh's own header. Never fatal:

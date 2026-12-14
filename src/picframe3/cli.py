@@ -997,6 +997,9 @@ def cmd_uninstall(args) -> int:
         SYNC_ON_UNIT,
         SYNC_POLKIT_RULE,
         UDEV_RULE,
+        UPDATE_HELPER,
+        UPDATE_POLKIT_RULE,
+        UPDATE_UNIT,
         run_root,
         say,
         write_as_root,
@@ -1033,6 +1036,13 @@ def cmd_uninstall(args) -> int:
         say("removed the Syncthing switch (the units, the helper and the "
             "polkit rule). Syncthing itself, its folders and its pairings "
             "were left alone.")
+
+    update_files = [path for path in (UPDATE_POLKIT_RULE, UPDATE_UNIT, UPDATE_HELPER)
+                    if os.path.exists(path)]
+    if update_files:
+        run_root(["rm", "-f", *update_files])
+        run_root(["systemctl", "daemon-reload"])
+        say("removed the Update button's helper, unit and polkit rule.")
 
     # Only our own shim. If something else put a picframe3 there -- a distro
     # package, a hand-written script -- removing it would be vandalism, and a

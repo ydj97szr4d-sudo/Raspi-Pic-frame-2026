@@ -1,0 +1,34 @@
+# Updates the frame from GitHub for one user: the same steps as
+# packaging/update.sh, run as root so it needs no sudo password.
+#
+# This exists so that the frame -- which runs with NoNewPrivileges=yes and has
+# no sudo -- can offer an "Update" button in its settings page without being
+# given the ability to run anything as root. The unit takes no argument but the
+# user name, and 65-picframe3-update.rules lets the frame's own user start this
+# one instance and nothing else.
+#
+# It is a separate unit, not a child of the frame, on purpose: the update
+# restarts the frame, and a job that lived inside the frame would be stopped
+# in the middle of its own work.
+#
+# Installed by `picframe3 setup` as /etc/systemd/system/picframe3-update@.service.
+
+[Unit]
+Description=Update picframe3 for %i
+Documentation=https://github.com/ydj97szr4d-sudo/Raspi-Pic-frame-2026
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+# An update on a Pi 4 with a slow line can take many minutes; the limit only
+# exists so a wedged download does not leave the page saying "updating" for
+# ever.
+TimeoutStartSec=1800
+ExecStart=/usr/local/lib/picframe3/update-helper run %i
+RemainAfterExit=no
+# What the settings page shows while the update runs, and keeps showing after
+# the frame has restarted. World-readable (the frame reads it as its own user).
+StandardOutput=truncate:/var/log/picframe3-update.log
+StandardError=inherit
+UMask=0022

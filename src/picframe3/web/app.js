@@ -2668,6 +2668,140 @@ $("#restart").onclick = () => restartFrame();
 $("#restart-now").onclick = () => restartFrame();
 $("#shutdown").onclick = () => shutDownFrame();
 
+/* ------------------------------------------------------------------- update
+   The "Update the frame" button. The update runs as a separate job (a root
+   unit, not part of the frame), so the frame restarting in the middle of it
+   — which it does — does not stop it. This only starts it and then follows
+   the log file it writes; when the frame is briefly gone the polls fail and
+   are simply tried again. */
+let updateTimer = null;
+let updateHave = 0;          // bytes of log already shown
+let updateGaps = 0;          // polls in a row that got no answer
+
+function updatePanel(open) {
+  const backdrop = $("#update-backdrop");
+  if (open) backdrop.setAttribute("data-open", "");
+  else backdrop.removeAttribute("data-open");
+}
+
+function updateSay(text, kind) {
+  const line = $("#update-status");
+  line.textContent = text;
+  line.className = "update-status muted" + (kind ? ` is-${kind}` : "");
+}
+
+async function pollUpdate() {
+  clearTimeout(updateTimer);
+  let data = null;
+  try {
+    const res = await fetch(`/api/update?offset=${updateHave}`, { cache: "no-store" });
+    if (res.ok) data = await res.json();
+  } catch (err) { /* the frame is restarting */ }
+
+  if (!data) {
+    updateGaps += 1;
+    updateSay(updateGaps > 3
+      ? "The frame is restarting as part of the update — reconnecting…"
+      : "Updating…");
+    updateTimer = setTimeout(pollUpdate, 2000);
+    return;
+  }
+  updateGaps = 0;
+
+  const log = $("#update-log");
+  if (data.start === 0 && updateHave > 0 && data.offset < updateHave + 1) {
+    log.textContent = "";                      // a new run started over the old log
+  }
+  if (data.log) {
+    const stick = log.scrollHeight - log.scrollTop - log.clientHeight < 40;
+    log.textContent += data.log;
+    if (stick) log.scrollTop = log.scrollHeight;
+  }
+  updateHave = data.offset;
+
+  if (data.state === "running") {
+    updateSay("Updating… this takes a few minutes, and the picture goes dark " +
+              "briefly when the frame restarts. You can close this; it carries on.");
+    updateTimer = setTimeout(pollUpdate, 2000);
+    return;
+  }
+  // A full chunk means there is more log to fetch before the state is final.
+  if (data.log && data.log.length >= 60000) {
+    updateTimer = setTimeout(pollUpdate, 200);
+    return;
+  }
+  if (data.state === "ok") {
+    updateSay("Updated. Reload the page to use the new version.", "ok");
+    $("#update-reload").hidden = false;
+  } else if (data.state === "failed") {
+    updateSay("The update did not finish. The log above says where it stopped.", "bad");
+  } else {
+    updateSay("No update has run since the frame started.");
+  }
+  $("#update-open").disabled = false;
+  $("#update-open").textContent = "Update the frame";
+}
+
+function followUpdate() {
+  updateHave = 0;
+  updateGaps = 0;
+  $("#update-log").textContent = "";
+  $("#update-reload").hidden = true;
+  updateSay("Starting…");
+  updatePanel(true);
+  pollUpdate();
+}
+
+async function startUpdate() {
+  const unsaved = state && state.unsaved_changes;
+  if (!confirm(
+    (unsaved ? "Save the settings and update the frame?\n\n" : "Update the frame?\n\n") +
+    "This fetches the latest version from GitHub and installs it, the same as " +
+    "running update.sh. It takes a few minutes, and the picture goes dark for a " +
+    "few seconds when the frame restarts."
+  )) return;
+  const button = $("#update-open");
+  button.disabled = true;
+  button.textContent = "Updating…";
+  try {
+    const res = await fetch("/api/update?save=true", { method: "POST" });
+    if (!res.ok) {
+      const body = await res.json().catch(() => ({}));
+      $("#saved").textContent = body.detail || "The update could not be started.";
+      button.disabled = false;
+      button.textContent = "Update the frame";
+      return;
+    }
+  } catch (err) {
+    $("#saved").textContent = "Could not reach the frame to start the update.";
+    button.disabled = false;
+    button.textContent = "Update the frame";
+    return;
+  }
+  followUpdate();
+}
+
+async function initUpdateButton() {
+  let data = null;
+  try {
+    const res = await fetch("/api/update?offset=0", { cache: "no-store" });
+    if (res.ok) data = await res.json();
+  } catch (err) { /* frame busy or down; the button just stays hidden */ }
+  if (!data || !data.available) return;
+  $("#update-open").hidden = false;
+  // The page was reloaded mid-update: pick the job up where it is.
+  if (data.state === "running") {
+    $("#update-open").disabled = true;
+    $("#update-open").textContent = "Updating…";
+    followUpdate();
+  }
+}
+
+$("#update-open").onclick = () => startUpdate();
+$("#update-close").onclick = () => updatePanel(false);
+$("#update-reload").onclick = () => location.reload();
+initUpdateButton();
+
 /* ------------------------------------------------------------------ restart
    Several settings — the MQTT broker, the HTTP port, which folders are
    indexed — can only be picked up by a fresh process.  Saving first is the

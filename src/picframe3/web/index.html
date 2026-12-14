@@ -20,7 +20,7 @@
     }
   })();
 </script>
-<link rel="stylesheet" href="style.css?v=framing4">
+<link rel="stylesheet" href="style.css?v=update2">
 <!-- Relative, like every other asset here: the interface is mounted at the
      server root but is opened by IP, by hostname and by .local name alike. -->
 <link rel="icon" href="favicon.ico" sizes="32x32">
@@ -280,6 +280,9 @@
         <span id="rare-links"></span>
         <!-- Down here rather than in the save bar on purpose: it is the one
              button nothing on the network can undo. -->
+        <button id="update-open" class="linkish" type="button"
+                title="Fetch the latest version from GitHub and install it"
+                hidden>Update the frame</button>
         <button id="shutdown" class="linkish rare-danger" type="button"
                 title="Power the Pi off, so the plug can be pulled safely"
                 hidden>Shut the frame down</button>
@@ -304,6 +307,26 @@
     </div>
   </section>
 </main>
+
+<!-- The Update button's progress. Follows a job that is not part of the frame,
+     so it carries on, and the page picks it up again, while the frame
+     restarts in the middle of it. -->
+<div class="editor-backdrop" id="update-backdrop">
+  <div class="editor update-panel" role="dialog" aria-modal="true" aria-labelledby="update-title">
+    <div class="editor-head">
+      <div>
+        <span class="kicker">Update</span>
+        <h2 id="update-title">Updating the frame</h2>
+      </div>
+      <button class="btn editor-close" id="update-close" type="button">Close</button>
+    </div>
+    <p id="update-status" class="update-status muted"></p>
+    <pre id="update-log" class="update-log" tabindex="0"></pre>
+    <div class="update-foot">
+      <button class="btn btn-primary" id="update-reload" type="button" hidden>Reload the page</button>
+    </div>
+  </div>
+</div>
 
 <!-- One sheet, filled from whichever job was opened. -->
 <div class="sheet-backdrop" id="sheet-backdrop">
@@ -383,6 +406,6 @@
   </aside>
 </div>
 
-<script src="app.js?v=framing4"></script>
+<script src="app.js?v=update2"></script>
 </body>
 </html>

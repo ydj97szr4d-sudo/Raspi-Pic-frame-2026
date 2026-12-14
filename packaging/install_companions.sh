@@ -31,8 +31,19 @@
 set -euo pipefail
 
 if [ "$EUID" -eq 0 ]; then
-  echo "Run this as your normal user, not root/sudo. It uses sudo where needed."
-  exit 1
+  # Root is only acceptable when the frame's own update (the Update button's
+  # helper, update-helper.sh) is running this on behalf of a named user: it
+  # cannot type a sudo password, so it runs us as root and says whose frame
+  # this is. Run by hand as root, there is no way to know whose home to use.
+  if [ -z "${SUDO_USER:-}" ] || [ "$SUDO_USER" = "root" ]; then
+    echo "Run this as your normal user, not root/sudo. It uses sudo where needed."
+    exit 1
+  fi
+  USER="$SUDO_USER"
+  HOME="$(getent passwd "$USER" | cut -d: -f6)"
+  export USER HOME
+  # Everything below says `sudo ...`; as root there is nothing to escalate to.
+  sudo() { "$@"; }
 fi
 
 bold()  { printf '\033[1m%s\033[0m\n' "$*"; }

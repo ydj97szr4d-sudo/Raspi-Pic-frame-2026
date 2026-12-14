@@ -1,0 +1,28 @@
+// Lets the picture frame start its own update -- and nothing else.
+//
+// The settings page has an "Update the frame" button that runs the same steps
+// as packaging/update.sh. Those need root (apt, systemd units), and the frame
+// has no route to root at all: its unit sets NoNewPrivileges=yes, so sudo
+// would not help even if it were a good idea.
+//
+// So the root part lives in one fixed unit -- picframe3-update@ -- whose text
+// is ours and which takes no argument but the user name, and this rule lets
+// exactly one user start exactly that one instance. It cannot start or stop
+// anything else, and it cannot choose what the update does: the helper reads
+// the source tree from a record the installer wrote, and runs only the
+// installers inside it.
+//
+// Installed by 'picframe3 setup' as
+// /etc/polkit-1/rules.d/65-picframe3-update.rules with @USER@ replaced.
+polkit.addRule(function (action, subject) {
+    if (subject.user !== "@USER@") {
+        return undefined;
+    }
+    if (action.id !== "org.freedesktop.systemd1.manage-units") {
+        return undefined;
+    }
+    if (action.lookup("unit") === "picframe3-update@@USER@.service") {
+        return polkit.Result.YES;
+    }
+    return undefined;
+});

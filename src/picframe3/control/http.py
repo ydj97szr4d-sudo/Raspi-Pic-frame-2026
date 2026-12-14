@@ -678,6 +678,38 @@ class HttpServer:
             self.app.bus.submit(Command(Action.SHUTDOWN, source="http"))
             return {"ok": True, "saved": saved}
 
+        # -- update ------------------------------------------------------
+        # The "Update the frame" button.  The work is a separate root unit
+        # (see picframe3.update); these two routes only start it and read
+        # back what it has printed.  The log is a file the unit writes, not
+        # something held here, so the page can keep following the update
+        # across the frame restarting in the middle of it.
+        @api.get("/api/update", dependencies=guard)
+        async def update_status(offset: int = Query(0, ge=0)):
+            from .. import update as update_module
+
+            return await _in_thread(update_module.snapshot, offset)
+
+        @api.post("/api/update", dependencies=guard)
+        async def update_start(save: bool = Query(True)):
+            """Start an update from GitHub: the same steps as update.sh.
+
+            Saves first by default for the reason a restart does -- the
+            update restarts the frame, and unsaved settings would be lost.
+            """
+            from .. import update as update_module
+
+            saved = False
+            if save and self.app.state().unsaved_changes:
+                self.app.save_config()
+                saved = True
+            try:
+                await _in_thread(update_module.start)
+            except update_module.UpdateError as exc:
+                raise HTTPException(409 if "already running" in str(exc) else 503,
+                                    str(exc)) from exc
+            return {"ok": True, "saved": saved}
+
         # -- https -------------------------------------------------------
         # The settings page cannot run openssl itself, so this is the button
         # behind "Enable HTTPS": the same self-signed-certificate steps as
