@@ -68,11 +68,17 @@ class SlideLoader:
         t0 = time.monotonic()
         primary = metas[0]
         if primary.is_video:
+            from .video import is_quarantined
+
+            if is_quarantined(primary.path):
+                return None
             image = None
             if self.video_posters:
                 from .video import poster_frame_isolated as poster_frame
 
                 image = poster_frame(primary.path, self.screen_size)
+                if image is None and is_quarantined(primary.path):
+                    return None
             if image is None:
                 from .prepare import placeholder
 

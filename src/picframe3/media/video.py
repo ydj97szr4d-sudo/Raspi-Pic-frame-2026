@@ -283,6 +283,46 @@ def poster_frame(path: str, size: tuple[int, int], position: float = 0.1,
             pipeline.set_state(Gst.State.NULL)
 
 
+# -- videos that crash the decoder ------------------------------------------
+_QUARANTINE_FILE = os.path.expanduser("~/.local/state/picframe3/bad_videos.txt")
+_quarantined: set[str] | None = None
+
+
+def _load_quarantine() -> set[str]:
+    global _quarantined
+    if _quarantined is None:
+        try:
+            with open(_QUARANTINE_FILE, encoding="utf-8") as handle:
+                _quarantined = {line.rstrip("\n") for line in handle if line.strip()}
+        except OSError:
+            _quarantined = set()
+    return _quarantined
+
+
+def is_quarantined(path: str) -> bool:
+    """True for a video that has crashed GStreamer or the decoder before.
+
+    Playing it in the frame's own process would crash the frame the same way,
+    and the frame restarts onto the same slide, so it is never offered again.
+    Delete the line (or the file ``~/.local/state/picframe3/bad_videos.txt``)
+    to give a video another chance, e.g. after a GStreamer upgrade.
+    """
+    return path in _load_quarantine()
+
+
+def quarantine(path: str) -> None:
+    bad = _load_quarantine()
+    if path in bad:
+        return
+    bad.add(path)
+    try:
+        os.makedirs(os.path.dirname(_QUARANTINE_FILE), exist_ok=True)
+        with open(_QUARANTINE_FILE, "a", encoding="utf-8") as handle:
+            handle.write(path + "\n")
+    except OSError as exc:
+        _log.warning("could not record %s as a bad video: %s", path, exc)
+
+
 def poster_frame_isolated(path: str, size: tuple[int, int], position: float = 0.1,
                           timeout: float = 8.0):
     """``poster_frame`` in a child process, so a crash in it cannot take the frame down.
@@ -322,7 +362,9 @@ def poster_frame_isolated(path: str, size: tuple[int, int], position: float = 0.
                    else f"exited with status {result.returncode}")
             if result.returncode < 0:
                 _log.error("the poster helper for %s %s -- a crash in GStreamer or "
-                           "the video decoder; using a placeholder", path, how)
+                           "the video decoder; this video will be skipped from now on",
+                           path, how)
+                quarantine(path)
             else:
                 _log.info("no poster frame from %s (helper %s)", path, how)
             return None
