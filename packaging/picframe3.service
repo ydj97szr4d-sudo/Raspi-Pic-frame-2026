@@ -53,7 +53,12 @@ ExecStart=@EXEC@ run
 # command on the API, or MQTT, or a restart.
 
 Restart=always
+# Retry quickly at first, then back off to once every five minutes: a frame that
+# is merely waiting for its screen comes back within seconds, while one that
+# crashes every time (a driver fault, say) stops burning the Pi's CPU all day.
 RestartSec=10
+RestartSteps=5
+RestartMaxDelaySec=300
 # `quit` -- the ESC and Q keys, the API and MQTT action -- means stop, so it
 # exits 143 and this keeps systemd from starting the frame straight back up.
 # Every other exit is a fault and is restarted.

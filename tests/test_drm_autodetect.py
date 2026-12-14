@@ -38,3 +38,11 @@ def test_the_unit_never_gives_up_starting():
     unit = (Path(__file__).resolve().parents[1] / "packaging" / "picframe3.service") \
         .read_text(encoding="utf-8")
     assert "StartLimitIntervalSec=0" in unit
+
+
+def test_a_crash_loop_backs_off_rather_than_retrying_every_ten_seconds():
+    from pathlib import Path
+
+    unit = (Path(__file__).resolve().parents[1] / "packaging" / "picframe3.service") \
+        .read_text(encoding="utf-8")
+    assert "RestartMaxDelaySec=300" in unit and "RestartSteps=" in unit
