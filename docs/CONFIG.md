@@ -62,7 +62,6 @@ How a picture is composed on screen, and what is written over it.
 | key | type | default | |
 |---|---|---|---|
 | `fit` | string | `'auto'` | How a picture is placed on the screen. `auto` decides by shape and is what most frames want. |
-| `detect_faces` | boolean | `False` | When a picture is cropped to fill the screen, move the crop only if the ordinary fixed one would have cut into a face -- a face already well clear of the crop is left as it was. Detection only -- it finds where a face-shaped region is, never whose. Needs OpenCV installed (`pip install picframe3[faces]`); harmlessly ignored without it. Runs once per photograph in the background over the next few minutes, not on every slide, so a large library catches up gradually rather than stalling the frame. |
 | `fit_choices` | list of strings | `['mat']` | What `fit: auto` may do with a picture whose shape does not match the panel. Several means "pick one of these", chosen from the file path so a given photograph always looks the same. A picture that already matches the panel is shown edge to edge regardless, because that crops nothing. |
 | `blur_amount` | number | `20.0` | Radius of the blurred backdrop behind a letterboxed picture. |
 | `blur_zoom` | number | `1.06` | How far the blurred backdrop is enlarged, so its edges are off screen. *(advanced)* |

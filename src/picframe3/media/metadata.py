@@ -66,18 +66,10 @@ class PhotoMeta:
     rating: int | None = None
     is_video: bool = False
     duration: float | None = None
-    #: The region a "cover" crop must keep in, to leave a detected face (and
-    #: its hair) on screen: (x0, y0, x1, y1), each a 0..1 fraction of the
-    #: image. None means no face was found, detection is off, or this is a
-    #: video -- the fixed default centering in ``media.prepare`` is used,
-    #: unchanged, in every one of those cases.
-    face_box: tuple[float, float, float, float] | None = None
     #: Where somebody explicitly said "keep this part on screen", via the
     #: Recentre tool in the library editor: (x, y), each a 0..1 fraction of
-    #: the image. None means nobody has set one -- the face box above (if
-    #: any) or the fixed default centering is used instead, unchanged. Takes
-    #: priority over face_box when both are present: an explicit choice
-    #: should win over an automatic guess.
+    #: the image. None means nobody has set one -- the fixed default
+    #: centering is used instead, unchanged.
     focus_point: tuple[float, float] | None = None
     #: Size of the on-screen window relative to the ordinary cover crop,
     #: from dragging a corner of the Recentre frame: below 1 zooms in, above

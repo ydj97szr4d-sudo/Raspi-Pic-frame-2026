@@ -103,15 +103,6 @@ viewer:
   # How a picture is placed on the screen. auto decides by shape and is what
   # most frames want.
   fit: auto
-  # When a picture is cropped to fill the screen, move the crop only if the
-  # ordinary fixed one would have cut into a face -- a face already well
-  # clear of the crop is left as it was. Detection only -- it finds where a
-  # face-shaped region is, never whose. Needs OpenCV installed (pip install
-  # picframe3[faces]); harmlessly ignored without it. Runs once per
-  # photograph in the background over the next few minutes, not on every
-  # slide, so a large library catches up gradually rather than stalling the
-  # frame.
-  detect_faces: false
   # What fit: auto may do with a picture whose shape does not match the
   # panel. Several means "pick one of these", chosen from the file path so a
   # given photograph always looks the same. A picture that already matches

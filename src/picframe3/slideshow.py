@@ -146,6 +146,16 @@ class SlideshowController:
                     # back, and hiding it would not be.
                     _log.warning("%s (viewer.max_decode_megapixels)", too_big)
                     continue
+                except Exception:
+                    # A fault in preparing one picture -- bad metadata in the
+                    # index, a decoder bug -- is that picture's problem, not the
+                    # frame's.  Uncaught, it ended the process; systemd restarted
+                    # it onto the same slide (the playlist resumes where it was)
+                    # and it died again, for ever, on a blank wall.  Skip it,
+                    # say why, and do not hide it: nothing is known to be wrong
+                    # with the file itself, so it is tried again next round.
+                    _log.exception("could not prepare %s; skipping it", group[0].path)
+                    continue
                 if prepared is not None:
                     self._show(group, prepared, initial=initial)
                     return
@@ -209,6 +219,9 @@ class SlideshowController:
                 # As in _advance_locked: a setting said no, so the picture
                 # stays in the library and comes back when the setting changes.
                 _log.warning("%s (viewer.max_decode_megapixels)", too_big)
+                return
+            except Exception:
+                _log.exception("could not prepare %s; not showing it", group[0].path)
                 return
             if prepared is None:
                 _log.warning("cannot show %s", group[0].path)

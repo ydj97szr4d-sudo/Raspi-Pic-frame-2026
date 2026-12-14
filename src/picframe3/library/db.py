@@ -82,8 +82,9 @@ CREATE TABLE IF NOT EXISTS files (
     held          INTEGER NOT NULL DEFAULT 0,
     -- SHA-256, filled in only for files that matched something in `holds`.
     digest        TEXT,
-    -- The region a "cover" crop must not cut into, to keep a detected face
-    -- (and its hair) on screen -- (face_x0, face_y0)-(face_x1, face_y1),
+    -- UNUSED. Face-aware cropping was removed; these columns stay only so an
+    -- existing index opens unchanged. They once held the region a "cover"
+    -- crop must not cut into, (face_x0, face_y0)-(face_x1, face_y1),
     -- each a 0..1 fraction of the image. NULL until face_checked is set;
     -- still NULL after that means detection ran and found nothing (or is
     -- switched off), which is exactly the state that should fall back to
@@ -202,6 +203,7 @@ _COLUMNS = (
 )
 
 
+
 @dataclass
 class Record:
     """One row of ``files``, with the metadata view the renderer needs."""
@@ -280,11 +282,6 @@ class Record:
             rating=self.rating,
             is_video=bool(self.is_video),
             duration=self.duration,
-            face_box=(
-                (self.face_x0, self.face_y0, self.face_x1, self.face_y1)
-                if None not in (self.face_x0, self.face_y0, self.face_x1, self.face_y1)
-                else None
-            ),
             focus_point=(
                 (self.focus_x, self.focus_y)
                 if None not in (self.focus_x, self.focus_y)
@@ -985,48 +982,13 @@ class Library:
         ).fetchall()
         return [(r["id"], r["latitude"], r["longitude"]) for r in rows]
 
-    def faces_missing(self, limit: int = 25) -> list[tuple[int, str]]:
-        """Pictures that have not had a face search run on them yet.
-
-        Decoupled from indexing for the same reason geocoding is: scanning
-        must not wait on a per-photo cascade pass, and turning face-aware
-        cropping on later has to be able to work through everything already
-        indexed. Videos are excluded -- there is no single frame to search --
-        and so are hidden and held-out files, which will never be shown.
-        """
-        rows = self.connect().execute(
-            "SELECT id, path FROM files WHERE face_checked=0 "
-            "AND is_video=0 AND hidden=0 AND held=0 "
-            "ORDER BY COALESCE(taken_at, mtime) DESC LIMIT ?",
-            (limit,),
-        ).fetchall()
-        return [(r["id"], r["path"]) for r in rows]
-
-    def set_face_box(self, file_id: int,
-                     box: tuple[float, float, float, float] | None) -> None:
-        """Record a face search's result -- found, or confirmed empty.
-
-        Called exactly once per file per set of bytes (see upsert()'s reset of
-        face_checked on change): ``box=None`` means the search ran and found
-        nothing, which is recorded the same as a found one so the backfill
-        does not keep retrying a photograph with nobody in it.
-        """
-        x0, y0, x1, y1 = box if box is not None else (None, None, None, None)
-        with self.transaction() as conn:
-            conn.execute(
-                "UPDATE files SET face_x0=?, face_y0=?, face_x1=?, face_y1=?, "
-                "face_checked=1 WHERE id=?",
-                (x0, y0, x1, y1, file_id),
-            )
-
     def set_focus_point(self, file_id: int,
                         point: tuple[float, float] | None,
                         zoom: float | None = None) -> None:
         """Record (or clear) an explicit "keep this part on screen" point,
         set by the Recentre tool in the library editor -- a 0..1 fraction of
         the image, (x, y). ``point=None`` clears it, returning the photo to
-        the frame's ordinary fixed centering (or its face box, if it has
-        one) exactly as if nobody had ever set one."""
+        the frame's ordinary fixed centering exactly as if nobody had ever set one."""
         x, y = point if point is not None else (None, None)
         with self.transaction() as conn:
             conn.execute(
@@ -1034,16 +996,10 @@ class Library:
                 (x, y, zoom if point is not None else None, file_id),
             )
 
-    def count_faces_missing(self) -> int:
-        return self.connect().execute(
-            "SELECT COUNT(*) AS n FROM files WHERE face_checked=0 "
-            "AND is_video=0 AND hidden=0 AND held=0"
-        ).fetchone()["n"]
-
     def phash_missing(self, limit: int = 25) -> list[tuple[int, str]]:
         """Pictures that have not had a similarity hash computed yet.
 
-        Same shape as faces_missing(): videos are excluded (there is no
+        Videos are excluded (there is no
         single frame to hash), and so are hidden and held-out files, which
         will never be offered as "similar to this" or as a result either.
         """
@@ -1065,7 +1021,7 @@ class Library:
         """Record a similarity hash's result -- found, or confirmed empty.
 
         ``value=None`` is recorded the same as a found hash (phash_checked=1
-        either way), the same reason set_face_box() does: a picture that
+        either way): a picture that
         could not be decoded should not be retried on every backfill pass
         for the rest of the library's life.
         """
