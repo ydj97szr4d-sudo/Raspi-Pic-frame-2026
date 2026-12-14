@@ -283,6 +283,84 @@ def poster_frame(path: str, size: tuple[int, int], position: float = 0.1,
             pipeline.set_state(Gst.State.NULL)
 
 
+def poster_frame_isolated(path: str, size: tuple[int, int], position: float = 0.1,
+                          timeout: float = 8.0):
+    """``poster_frame`` in a child process, so a crash in it cannot take the frame down.
+
+    GStreamer and the Pi's hardware decoder are native code, and a video that
+    makes either of them segfault -- a damaged file, a plugin that does not
+    match the kernel after an upgrade -- kills the whole process, not just the
+    thread that touched it.  The frame then restarts, picks up the same slide
+    again (the playlist resumes where it was) and dies the same way, for ever,
+    on a wall with nobody to see the console.  A child that crashes costs one
+    placeholder slide instead.
+
+    About half a second of start-up per video, which is nothing against the
+    time a video slide stays up.
+    """
+    import subprocess
+    import sys
+    import tempfile
+
+    w, h = size
+    with tempfile.TemporaryDirectory(prefix="picframe3-poster-") as tmp:
+        out = os.path.join(tmp, "poster.rgb")
+        try:
+            result = subprocess.run(
+                [sys.executable, "-m", "picframe3.media.video", "--poster", path,
+                 str(w), str(h), str(position), str(timeout), out],
+                capture_output=True, timeout=timeout * 2 + 15,
+            )
+        except subprocess.TimeoutExpired:
+            _log.warning("poster frame for %s took too long; using a placeholder", path)
+            return None
+        except OSError as exc:
+            _log.warning("could not start the poster helper for %s: %s", path, exc)
+            return None
+        if result.returncode != 0:
+            how = (f"was killed by signal {-result.returncode}" if result.returncode < 0
+                   else f"exited with status {result.returncode}")
+            if result.returncode < 0:
+                _log.error("the poster helper for %s %s -- a crash in GStreamer or "
+                           "the video decoder; using a placeholder", path, how)
+            else:
+                _log.info("no poster frame from %s (helper %s)", path, how)
+            return None
+        try:
+            with open(out, "rb") as handle:
+                header = handle.readline().split()
+                vw, vh = int(header[0]), int(header[1])
+                data = handle.read()
+        except (OSError, ValueError, IndexError):
+            return None
+    if len(data) != vw * vh * 3:
+        return None
+    from PIL import Image
+
+    return Image.frombytes("RGB", (vw, vh), data)
+
+
+def _poster_main(argv: list[str]) -> int:
+    """Child side of ``poster_frame_isolated``: write the poster to a file."""
+    path, w, h, position, timeout, out = argv
+    image = poster_frame(path, (int(w), int(h)), float(position), float(timeout))
+    if image is None:
+        return 3
+    image = image.convert("RGB")
+    with open(out, "wb") as handle:
+        handle.write(f"{image.width} {image.height}\n".encode())
+        handle.write(image.tobytes())
+    return 0
+
+
+if __name__ == "__main__":
+    import sys
+
+    if len(sys.argv) == 8 and sys.argv[1] == "--poster":
+        raise SystemExit(_poster_main(sys.argv[2:]))
+    raise SystemExit("usage: python -m picframe3.media.video --poster PATH W H POS TIMEOUT OUT")
+
+
 # --------------------------------------------------------------------------
 # Playback
 # --------------------------------------------------------------------------

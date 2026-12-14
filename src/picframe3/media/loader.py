@@ -70,7 +70,7 @@ class SlideLoader:
         if primary.is_video:
             image = None
             if self.video_posters:
-                from .video import poster_frame
+                from .video import poster_frame_isolated as poster_frame
 
                 image = poster_frame(primary.path, self.screen_size)
             if image is None:
