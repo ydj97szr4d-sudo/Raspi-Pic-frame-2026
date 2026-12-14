@@ -400,8 +400,13 @@ class Playlist:
         portrait_pairs: bool = False,
         history_size: int = 200,
         persist: bool = True,
+        min_video_seconds: float = 0.0,
     ):
         self.library = library
+        #: Videos shorter than this are never selected; see
+        #: ``library.min_video_seconds``.  Unlike ``Filters`` this is not
+        #: something a control surface switches, so it lives here.
+        self.min_video_seconds = max(0.0, float(min_video_seconds or 0.0))
         self.order = order if order in ORDER_MODES else "shuffle"
         self.filters = filters or Filters()
         self.recent_days = recent_days
@@ -437,6 +442,11 @@ class Playlist:
         # not decode.
         clauses = ["f.hidden = 0", "f.held = 0"]
         params: list[Any] = []
+        if self.min_video_seconds > 0:
+            # A length that could not be read is not evidence of a short clip,
+            # so those stay.
+            clauses.append("(f.is_video = 0 OR f.duration IS NULL OR f.duration >= ?)")
+            params.append(self.min_video_seconds)
         f = filters if filters is not None else self.filters
         if f.subfolder:
             clauses.append("f.folder LIKE ? ESCAPE '\\'")

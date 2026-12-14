@@ -270,6 +270,7 @@ class PicFrame:
             recent_days=cfg.slideshow.recent_days,
             reshuffle_after=cfg.slideshow.reshuffle_after,
             portrait_pairs=cfg.slideshow.portrait_pairs,
+            min_video_seconds=cfg.library.min_video_seconds,
         )
         # The last order somebody picked is the order in force, so the running
         # configuration says so too.  Without this the settings page and the

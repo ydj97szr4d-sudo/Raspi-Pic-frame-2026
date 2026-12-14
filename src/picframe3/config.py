@@ -241,6 +241,12 @@ class LibraryConfig:
     database: str = "~/.local/share/picframe3/library.db3"
     follow_links: bool = False
     include_videos: bool = True
+    #: Videos shorter than this many seconds are left out of the slideshow
+    #: (they stay indexed, and nothing is deleted).  An iPhone Live Photo is a
+    #: 1-3 second clip stored beside its still, and a frame full of them plays
+    #: one flicker after another.  0 keeps every video; a video whose length
+    #: could not be read is kept.
+    min_video_seconds: float = 0.0
     ignore_hidden: bool = True
     exclude: list[str] = field(default_factory=lambda: ["@eaDir", ".thumbnails", "#recycle"])
     watch: bool = True                    # inotify

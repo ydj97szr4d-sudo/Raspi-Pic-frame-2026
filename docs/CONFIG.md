@@ -126,6 +126,7 @@ Where the photographs are and how they are indexed.
 | `database` | string | `'~/.local/share/picframe3/library.db3'` | The index. Moving it starts an empty library. *(takes effect on restart)* *(advanced)* |
 | `follow_links` | boolean | `False` | Follow symbolic links while scanning. *(takes effect on restart)* *(advanced)* |
 | `include_videos` | boolean | `True` | Index video files as well as photographs. *(takes effect on restart)* |
+| `min_video_seconds` | number | `0.0` | Leave out videos shorter than this many seconds. An iPhone Live Photo is a 1–3 second clip kept beside its still picture, and a frame full of them plays one flicker after another. 5 skips those and keeps real videos. Nothing is deleted: the short clips stay on the disk and in the library, they just are not shown. 0 plays every video; a video whose length could not be read is kept. *(takes effect on restart)* |
 | `ignore_hidden` | boolean | `True` | Skip dot-files and dot-folders. *(takes effect on restart)* |
 | `exclude` | list of strings | `['@eaDir', '.thumbnails', '#recycle']` | Folder names to skip anywhere in the tree. *(takes effect on restart)* |
 | `watch` | boolean | `True` | inotify: new photographs appear within seconds. *(takes effect on restart)* |
