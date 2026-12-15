@@ -1377,25 +1377,45 @@ def _wifi_icon(size, linked, rgba):
 
 
 def _signal_bars_icon(size, percent, rgba):
-    """Four signal bars, like a phone's status bar, filled up to `percent`
-    (0-100) of the Pi's own Wi-Fi link -- a separate glyph from _wifi_icon()
-    above, which actually means "is the outdoor Pico W sensor's data
-    fresh", not the Pi's own radio."""
-    img = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+    """The Pi's own Wi-Fi link as a vertical battery: an outlined, upright
+    cell with a small cap on top, shaded from the bottom up to `percent`
+    (0-100). Same name as before so the caller is unchanged; a separate
+    glyph from _wifi_icon() above, which actually means "is the outdoor
+    Pico W sensor's data fresh", not the Pi's own radio.
+
+    Drawn four times over and scaled down, so the rounded corners and the
+    thin outline stay smooth at the small size a status line needs."""
+    scale = 4
+    big = size * scale
+    img = Image.new("RGBA", (big, big), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
-    bars = 4
-    filled = max(0, min(bars, math.ceil((percent or 0) / 100 * bars)))
-    gap = max(1, round(size * 0.08))
-    bar_w = (size - gap * (bars - 1)) / bars
-    dim = (*rgba[:3], max(40, round(rgba[3] * 0.3))) if len(rgba) == 4 else rgba
-    for i in range(bars):
-        h = size * (i + 1) / bars
-        x0 = i * (bar_w + gap)
-        x1 = x0 + bar_w
-        y1 = size
-        y0 = size - h
-        d.rectangle([x0, y0, x1, y1], fill=(rgba if i < filled else dim))
-    return img
+    pct = max(0.0, min(100.0, float(percent or 0)))
+
+    body_w = round(big * 0.46)
+    cap_w = round(body_w * 0.5)
+    cap_h = round(big * 0.08)
+    x0 = (big - body_w) // 2
+    x1 = x0 + body_w
+    top = cap_h                          # body starts below the cap
+    bottom = big - 1
+    line = max(scale, round(big * 0.07))
+    radius = round(body_w * 0.22)
+
+    # The cap, then the outline.
+    cx0 = (big - cap_w) // 2
+    d.rectangle([cx0, 0, cx0 + cap_w, cap_h + line // 2], fill=rgba)
+    d.rounded_rectangle([x0, top, x1, bottom], radius=radius,
+                        outline=rgba, width=line)
+
+    # The shading: inside the outline, from the bottom up to `percent`.
+    gap = max(scale, round(big * 0.04))
+    in_x0, in_x1 = x0 + line + gap, x1 - line - gap
+    in_top, in_bottom = top + line + gap, bottom - line - gap
+    if pct > 0 and in_bottom > in_top and in_x1 > in_x0:
+        fill_h = max(round((in_bottom - in_top) * pct / 100.0), scale)
+        d.rounded_rectangle([in_x0, in_bottom - fill_h, in_x1, in_bottom],
+                            radius=max(1, radius // 2), fill=rgba)
+    return img.resize((size, size), Image.LANCZOS)
 
 
 def _tm_status_text(tm):
