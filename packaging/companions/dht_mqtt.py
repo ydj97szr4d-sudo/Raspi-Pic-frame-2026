@@ -1377,9 +1377,8 @@ def _wifi_icon(size, linked, rgba):
 
 
 def _signal_bars_icon(size, percent, rgba):
-    """The Pi's own Wi-Fi link as a vertical battery: an outlined, upright
-    cell with a small cap on top, shaded from the bottom up to `percent`
-    (0-100). Same name as before so the caller is unchanged; a separate
+    """The Pi's own Wi-Fi link as a vertical battery-style bar: an outlined,
+    upright cell, shaded from the bottom up to `percent` (0-100). Same name as before so the caller is unchanged; a separate
     glyph from _wifi_icon() above, which actually means "is the outdoor
     Pico W sensor's data fresh", not the Pi's own radio.
 
@@ -1392,18 +1391,14 @@ def _signal_bars_icon(size, percent, rgba):
     pct = max(0.0, min(100.0, float(percent or 0)))
 
     body_w = round(big * 0.46)
-    cap_w = round(body_w * 0.5)
-    cap_h = round(big * 0.08)
     x0 = (big - body_w) // 2
     x1 = x0 + body_w
-    top = cap_h                          # body starts below the cap
+    top = 0
     bottom = big - 1
     line = max(scale, round(big * 0.07))
     radius = round(body_w * 0.22)
 
-    # The cap, then the outline.
-    cx0 = (big - cap_w) // 2
-    d.rectangle([cx0, 0, cx0 + cap_w, cap_h + line // 2], fill=rgba)
+    # The outline.
     d.rounded_rectangle([x0, top, x1, bottom], radius=radius,
                         outline=rgba, width=line)
 
