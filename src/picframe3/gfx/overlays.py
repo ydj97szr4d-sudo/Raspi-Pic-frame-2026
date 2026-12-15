@@ -87,6 +87,7 @@ def info_bar(
     panel_border_color: tuple[int, int, int] = (255, 255, 255),
     panel_border_width: int = 0,
     panel_border_opacity: float = 0.9,
+    panel_corner_radius: int = -1,
 ) -> Placement | None:
     """Caption block, normally anchored to the bottom of the screen over a
     gradient -- unless ``position`` says otherwise (see below).
@@ -150,7 +151,8 @@ def info_bar(
             _panel_wrap(b, (panel_padding_x, panel_padding_y), panel_color, panel_opacity,
                        min_width=min_width, justify=style.justify,
                        border_color=panel_border_color, border_width=panel_border_width,
-                       border_opacity=panel_border_opacity)
+                       border_opacity=panel_border_opacity,
+                       radius=panel_corner_radius)
             if b is not None else None
             for b in bodies
         ]
@@ -194,7 +196,7 @@ def info_bar(
 def _panel_wrap(content: Image.Image, pad: int | tuple[int, int], color: tuple[int, int, int],
                 opacity: float, *, min_width: int = 0, justify: str = "L",
                 border_color: tuple[int, int, int] | None = None, border_width: int = 0,
-                border_opacity: float = 1.0) -> Image.Image:
+                border_opacity: float = 1.0, radius: int = -1) -> Image.Image:
     """Rounded translucent panel sized to `content` plus `pad` on every
     side, with `content` composited on top -- the overlays.py counterpart of
     dht_mqtt.py's _wrap_in_panel, kept as its own small copy here rather than
@@ -229,7 +231,10 @@ def _panel_wrap(content: Image.Image, pad: int | tuple[int, int], color: tuple[i
     # to padding made the corners barely round at typical padding values
     # even on a big panel. Capped so a very wide/tall panel doesn't turn
     # into a stadium shape.
-    radius = max(8, min(60, round(min(panel_w, panel_h) * 0.28)))
+    # A negative radius (the default) keeps the proportional rounding above;
+    # 0 or more is the exact radius in pixels, 0 being a sharp rectangle.
+    radius = (max(8, min(60, round(min(panel_w, panel_h) * 0.28))) if radius < 0
+              else int(radius))
     panel_draw = ImageDraw.Draw(panel)
     panel_draw.rounded_rectangle(
         [0, 0, panel_w - 1, panel_h - 1], radius=radius, fill=(*color, alpha))

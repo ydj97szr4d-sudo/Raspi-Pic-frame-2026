@@ -223,6 +223,7 @@ DEFAULT_OVERLAY_SETTINGS = {
     "border_opacity": 0.9,
     "align": "L",
     "min_width_pct": 0.0,
+    "corner_radius": -1,
 }
 
 
@@ -341,6 +342,7 @@ DEFAULT_CALENDAR_SETTINGS = {
     "today_border_width": 0,
     "today_border_opacity": 0.9,
     "holiday_align": "L",
+    "corner_radius": -1,
 }
 
 
@@ -785,6 +787,17 @@ def _calendar_widget_image(today, font_path, size, grid_size, grid_row_gap,
     return img
 
 
+def _corner_radius(settings, default=-1):
+    """`corner_radius` from a widget's settings, as the `radius` that
+    _wrap_in_panel takes: pixels, or None (any negative value, or a bad one)
+    for its automatic proportional rounding."""
+    try:
+        value = int(settings.get("corner_radius", default))
+    except (TypeError, ValueError):
+        return None
+    return value if value >= 0 else None
+
+
 def _wrap_in_panel(content, pad, bg_color, bg_opacity, *,
                     border_color=None, border_width=0, border_opacity=1.0,
                     min_width=0, justify="L", radius=None):
@@ -929,7 +942,8 @@ def write_calendar(canvas):
     pad = max(6, round(size * _PANEL_PAD_FRAC))
     widget = _wrap_in_panel(content, pad, bg_color, bg_opacity,
                             border_color=border_color, border_width=border_width,
-                            border_opacity=border_opacity)
+                            border_opacity=border_opacity,
+                            radius=_corner_radius(settings))
 
     x_pct, y_pct = settings["offset_pct"]
     x = int(SCREEN_W * float(x_pct) / 100)
@@ -957,6 +971,7 @@ DEFAULT_HINDI_CALENDAR_SETTINGS = {
     "border_opacity": 0.9,
     "today_fill_color": [255, 255, 255],
     "today_fill_opacity": 0.92,
+    "corner_radius": -1,
 }
 
 
@@ -1221,7 +1236,8 @@ def write_hindi_calendar(canvas):
         _opacity("background_opacity", 0.45),
         border_color=tuple(int(v) for v in settings.get("border_color", [255, 255, 255])),
         border_width=int(settings.get("border_width", 0)),
-        border_opacity=_opacity("border_opacity", 0.9))
+        border_opacity=_opacity("border_opacity", 0.9),
+        radius=_corner_radius(settings))
     x_pct, y_pct = settings["offset_pct"]
     canvas.alpha_composite(widget, (int(SCREEN_W * float(x_pct) / 100),
                                     int(SCREEN_H * float(y_pct) / 100)))
@@ -1246,6 +1262,7 @@ DEFAULT_CLOCK_SETTINGS = {
     "border_opacity": 0.9,
     "align": "L",
     "min_width_pct": 0.0,
+    "corner_radius": -1,
 }
 
 
@@ -1316,7 +1333,8 @@ def write_clock(canvas):
     min_width = round(SCREEN_W * min_width_pct / 100) if min_width_pct > 0 else 0
     widget = _wrap_in_panel(content, (pad_x, pad_y), bg_color, bg_opacity,
                             border_color=border_color, border_width=border_width,
-                            border_opacity=border_opacity, min_width=min_width, justify=align)
+                            border_opacity=border_opacity, min_width=min_width, justify=align,
+                            radius=_corner_radius(settings))
 
     x, y = _anchor_xy(settings["position"], settings["offset_pct"],
                       (widget.width, widget.height))
@@ -1547,7 +1565,7 @@ def write_status(canvas):
     widget = _wrap_in_panel(content, pad, bg_color, bg_opacity,
                             border_color=border_color, border_width=border_width,
                             border_opacity=border_opacity, min_width=min_width, justify=align,
-                            radius=settings.get("corner_radius", 0))
+                            radius=_corner_radius(settings, 0))
 
     x, y = _anchor_xy(settings["position"], settings["offset_pct"],
                       (widget.width, widget.height))
@@ -1571,6 +1589,7 @@ DEFAULT_NOWPLAYING_SETTINGS = {
     "border_color": [255, 255, 255],
     "border_width": 0,
     "border_opacity": 0.9,
+    "corner_radius": -1,
 }
 
 # What the publisher last told us (filled in by on_message, read by write_nowplaying).
@@ -1801,7 +1820,8 @@ def write_nowplaying(canvas):
     pad = max(6, round(size * _PANEL_PAD_FRAC))
     widget = _wrap_in_panel(content, pad, bg_color, bg_opacity,
                             border_color=border_color, border_width=border_width,
-                            border_opacity=border_opacity)
+                            border_opacity=border_opacity,
+                            radius=_corner_radius(settings))
     x, y = _anchor_xy(settings["position"], settings["offset_pct"], (widget.width, widget.height))
     canvas.alpha_composite(widget, (x, y))
 
@@ -2215,7 +2235,8 @@ def write_overlay(line_text, filled_dots):
             min_width = round(SCREEN_W * min_width_pct / 100) if min_width_pct > 0 else 0
             widget = _wrap_in_panel(content, pad, bg_color, bg_opacity,
                                     border_color=border_color, border_width=border_width,
-                                    border_opacity=border_opacity, min_width=min_width, justify=align)
+                                    border_opacity=border_opacity, min_width=min_width, justify=align,
+                                    radius=_corner_radius(overlay_settings))
 
             x, y = _anchor_xy("BR", list(CLOCK_OFFSET_PCT), (widget.width, widget.height))
             canvas.alpha_composite(widget, (x, y))

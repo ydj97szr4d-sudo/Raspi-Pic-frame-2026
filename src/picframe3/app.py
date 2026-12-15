@@ -819,6 +819,7 @@ class PicFrame:
             panel_border_color=tuple(self.config.viewer.text_panel_border_color),
             panel_border_width=self.config.viewer.text_panel_border_width,
             panel_border_opacity=self.config.viewer.text_panel_border_opacity,
+            panel_corner_radius=self.config.viewer.text_panel_corner_radius,
         )
         if placement is None:
             self.renderer.set_overlay("info", None)

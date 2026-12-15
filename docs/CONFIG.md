@@ -97,6 +97,7 @@ How a picture is composed on screen, and what is written over it.
 | `text_panel_border_color` | list of integers | `[255, 255, 255]` | Red, green, blue, 0–255. A stroked outline around the caption panel. Only matters when text_panel_opacity > 0. |
 | `text_panel_border_width` | integer | `0` | Outline thickness in pixels. 0 (default) draws no outline. |
 | `text_panel_border_opacity` | number | `0.9` | 0–1. Only matters when text_panel_border_width > 0. |
+| `text_panel_corner_radius` | integer | `-1` | How rounded the panel's corners are, in pixels. -1 is the automatic rounding (about a quarter of the panel's shorter side, up to 60); 0 is a sharp rectangle. |
 | `text_panel_padding_x` | integer | `28` | Gap, in pixels, between the caption text and the panel's left/right edge. Only matters when text_panel_opacity > 0. |
 | `text_panel_padding_y` | integer | `16` | Gap, in pixels, between the caption text and the panel's top/bottom edge. Set separately from the horizontal gap since a caption is usually wide and short. Only matters when text_panel_opacity > 0. |
 | `text_panel_min_width_pct` | number | `0.0` | Stretches the panel to at least this percent of the screen's width when the text is narrower — the text stays aligned inside per text_justify, only the panel widens. 0 leaves it hugging the text. Only matters when text_panel_opacity > 0. |
@@ -321,6 +322,7 @@ The weather caption and its idle-countdown dot grid.
 | `border_color` | list of integers | `[255, 255, 255]` | Red, green, blue, 0–255. A stroked outline around the panel. |
 | `border_width` | integer | `0` | Outline thickness in pixels. 0 (default) draws no outline. |
 | `border_opacity` | number | `0.9` | 0–1. Only matters when border_width > 0. |
+| `corner_radius` | integer | `-1` | How rounded the panel's corners are, in pixels. -1 is the automatic rounding (about a quarter of the panel's shorter side, up to 60); 0 is a sharp rectangle. |
 | `align` | string | `'L'` | Left, centre or right justification of the caption+dot-grid block within its own panel. Only visible once min_width_pct stretches the panel beyond the content's own width, and only when background_opacity > 0. |
 | `min_width_pct` | number | `0.0` | Stretches the panel to at least this percent of the screen's width when the content is narrower. 0 leaves it hugging the content. Only matters when background_opacity > 0. |
 
@@ -348,6 +350,7 @@ The upper-left calendar widget: today's date and a small month grid.
 | `border_color` | list of integers | `[255, 255, 255]` | Red, green, blue, 0–255. A stroked outline around the whole widget's panel. |
 | `border_width` | integer | `0` | Outline thickness in pixels. 0 (default) draws no outline. |
 | `border_opacity` | number | `0.9` | 0–1. Only matters when border_width > 0. |
+| `corner_radius` | integer | `-1` | How rounded the panel's corners are, in pixels. -1 is the automatic rounding (about a quarter of the panel's shorter side, up to 60); 0 is a sharp rectangle. |
 | `divider_width` | integer | `0` | Thickness, in pixels, of a line separating the “today” line from the month grid below it. 0 (default) draws none. |
 | `divider_color` | list of integers | `[255, 255, 255]` | Red, green, blue, 0–255. |
 | `divider_opacity` | number | `0.5` | 0–1. Only matters when divider_width > 0. |
@@ -381,6 +384,7 @@ The Hindi wall-calendar page (tithi, Vikram Samvat, festivals in Hindi), shown i
 | `border_color` | list of integers | `[255, 255, 255]` | Red, green, blue, 0–255. Outline around the panel. |
 | `border_width` | integer | `0` | Outline thickness in pixels. 0 (default) draws none. |
 | `border_opacity` | number | `0.9` | 0–1. Only matters when the outline width is above 0. |
+| `corner_radius` | integer | `-1` | How rounded the panel's corners are, in pixels. -1 is the automatic rounding (about a quarter of the panel's shorter side, up to 60); 0 is a sharp rectangle. |
 | `today_fill_color` | list of integers | `[255, 255, 255]` | Red, green, blue, 0–255. Fill of the “today” highlight. |
 | `today_fill_opacity` | number | `0.92` | 0–1. |
 
@@ -405,6 +409,7 @@ A custom-drawn clock with its own translucent panel.
 | `border_color` | list of integers | `[255, 255, 255]` | Red, green, blue, 0–255. A stroked outline around the panel. |
 | `border_width` | integer | `0` | Outline thickness in pixels. 0 (default) draws no outline. |
 | `border_opacity` | number | `0.9` | 0–1. Only matters when border_width > 0. |
+| `corner_radius` | integer | `-1` | How rounded the panel's corners are, in pixels. -1 is the automatic rounding (about a quarter of the panel's shorter side, up to 60); 0 is a sharp rectangle. |
 | `align` | string | `'L'` | Left, centre or right justification of the time text within its own panel. Only visible once min_width_pct stretches the panel beyond the text's own width. |
 | `min_width_pct` | number | `0.0` | Stretches the panel to at least this percent of the screen's width when the time text is narrower. 0 leaves it hugging the text. |
 
@@ -428,7 +433,7 @@ A small status strip -- outdoor sensor link, and more to come.
 | `border_opacity` | number | `0.9` | 0–1. Only matters when border_width > 0. |
 | `align` | string | `'L'` | Left, centre or right justification of the strip's rows within its own panel. Only visible once min_width_pct stretches the panel beyond the rows' own width. |
 | `min_width_pct` | number | `0.0` | Stretches the panel to at least this percent of the screen's width when the strip is narrower. 0 leaves it hugging the content. |
-| `corner_radius` | integer | `0` | How rounded the panel's corners are, in pixels. 0 (default) is a sharp rectangle; 20 or so is softly rounded. |
+| `corner_radius` | integer | `0` | How rounded the panel's corners are, in pixels. 0 (default) is a sharp rectangle; 20 or so is softly rounded; -1 is the automatic rounding the other panels use. |
 
 ## `nowplaying`
 
@@ -452,6 +457,7 @@ A tile with the cover art and track of whatever Music Assistant is playing; show
 | `border_color` | list of integers | `[255, 255, 255]` | Red, green, blue, 0–255. A stroked outline around the panel. |
 | `border_width` | integer | `0` | Outline thickness in pixels. 0 (default) draws no outline. |
 | `border_opacity` | number | `0.9` | 0–1. Only matters when border_width > 0. |
+| `corner_radius` | integer | `-1` | How rounded the panel's corners are, in pixels. -1 is the automatic rounding (about a quarter of the panel's shorter side, up to 60); 0 is a sharp rectangle. |
 
 ## `facetile`
 

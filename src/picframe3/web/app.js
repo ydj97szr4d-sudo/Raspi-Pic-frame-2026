@@ -1744,14 +1744,14 @@ const UNIFORM_TARGETS = {
              background_color: "calendar.background_color",
              background_opacity: "calendar.background_opacity",
              border_color: "calendar.border_color", border_width: "calendar.border_width",
-             border_opacity: "calendar.border_opacity" },
+             border_opacity: "calendar.border_opacity", corner_radius: "calendar.corner_radius" },
   clock: { label: "Clock",
           text_color: "clock.text_color", text_opacity: "clock.text_opacity",
           font: "clock.font_family",
           background_color: "clock.background_color",
           background_opacity: "clock.background_opacity",
           border_color: "clock.border_color", border_width: "clock.border_width",
-          border_opacity: "clock.border_opacity",
+          border_opacity: "clock.border_opacity", corner_radius: "clock.corner_radius",
           align: "clock.align", min_width_pct: "clock.min_width_pct" },
   status: { label: "Status strip",
            text_color: "status.text_color", text_opacity: "status.text_opacity",
@@ -1759,7 +1759,7 @@ const UNIFORM_TARGETS = {
            background_color: "status.background_color",
            background_opacity: "status.background_opacity",
            border_color: "status.border_color", border_width: "status.border_width",
-           border_opacity: "status.border_opacity",
+           border_opacity: "status.border_opacity", corner_radius: "status.corner_radius",
            align: "status.align", min_width_pct: "status.min_width_pct" },
   nowplaying: { label: "Now playing tile",
            text_color: "nowplaying.text_color", text_opacity: "nowplaying.text_opacity",
@@ -1767,7 +1767,7 @@ const UNIFORM_TARGETS = {
            background_color: "nowplaying.background_color",
            background_opacity: "nowplaying.background_opacity",
            border_color: "nowplaying.border_color", border_width: "nowplaying.border_width",
-           border_opacity: "nowplaying.border_opacity" },
+           border_opacity: "nowplaying.border_opacity", corner_radius: "nowplaying.corner_radius" },
   facetile: { label: "Clock face tile",
            // A face has its own palette, so the colours only count once "Use my
            // colours" is on; applying a text or background colour switches it on.
@@ -1783,7 +1783,7 @@ const UNIFORM_TARGETS = {
             background_color: "overlay.background_color",
             background_opacity: "overlay.background_opacity",
             border_color: "overlay.border_color", border_width: "overlay.border_width",
-            border_opacity: "overlay.border_opacity",
+            border_opacity: "overlay.border_opacity", corner_radius: "overlay.corner_radius",
             align: "overlay.align", min_width_pct: "overlay.min_width_pct" },
   viewer: { label: "Picture caption",
            text_color: "viewer.text_color", text_opacity: "viewer.text_opacity",
@@ -1793,6 +1793,7 @@ const UNIFORM_TARGETS = {
            border_color: "viewer.text_panel_border_color",
            border_width: "viewer.text_panel_border_width",
            border_opacity: "viewer.text_panel_border_opacity",
+           corner_radius: "viewer.text_panel_corner_radius",
            align: "viewer.text_justify", min_width_pct: "viewer.text_panel_min_width_pct" },
 };
 
@@ -1869,6 +1870,14 @@ function drawUniformStyle() {
       <input type="number" id="uniform-border-opacity" placeholder="0–1" step="0.05" min="0" max="1">
     </div>
     <div class="field">
+      <label>Corner radius (px)</label>
+      <input type="number" id="uniform-corner-radius" placeholder="0 = sharp, -1 = automatic" step="1" min="-1" max="60">
+      <div class="hint">0 gives every selected box sharp, square corners; a number
+        like 20 rounds them by that many pixels; -1 goes back to the automatic
+        rounding. Not offered for the Clock face tile, which has its own
+        percentage setting, or the Hindi calendar.</div>
+    </div>
+    <div class="field">
       <label>Alignment</label>
       <select id="uniform-align">${alignOpts}</select>
       <div class="hint">Not offered for Calendar, which aligns its day
@@ -1920,8 +1929,9 @@ async function applyUniformStyle() {
   const borderWidth = parseNum($("#uniform-border-width").value, { min: 0, integer: true });
   const borderOpacity = parseNum($("#uniform-border-opacity").value, { min: 0, max: 1 });
   const minWidthPct = parseNum($("#uniform-min-width-pct").value, { min: 0, max: 100 });
+  const cornerRadius = parseNum($("#uniform-corner-radius").value, { min: -1, max: 60, integer: true });
   if ([textColor, backgroundColor, borderColor, textOpacity, backgroundOpacity,
-       borderWidth, borderOpacity, minWidthPct].some((v) => v === undefined)) {
+       borderWidth, borderOpacity, minWidthPct, cornerRadius].some((v) => v === undefined)) {
     result.textContent = "One of the fields isn't valid -- a colour needs exactly " +
       "three numbers, 0–255, comma separated, and the others need a plain number.";
     return;
@@ -1946,6 +1956,7 @@ async function applyUniformStyle() {
     background_color: backgroundColor, background_opacity: backgroundOpacity,
     border_color: borderColor, border_width: borderWidth, border_opacity: borderOpacity,
     align: align === UNIFORM_SKIP ? null : align, min_width_pct: minWidthPct,
+    corner_radius: cornerRadius,
   };
 
   const sets = [];

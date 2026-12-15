@@ -181,6 +181,9 @@ class ViewerConfig:
     #: 0 (invisible) - 1 (fully opaque). Only matters when
     #: text_panel_border_width > 0.
     text_panel_border_opacity: float = 0.9
+    #: Corner radius of the caption panel, in pixels. -1 (default) is the
+    #: automatic proportional rounding; 0 is a sharp rectangle.
+    text_panel_corner_radius: int = -1
     #: Gap, in pixels, between the caption text and the panel's left/right
     #: edge. Set separately from the vertical gap because a caption is
     #: usually wide and short, so the same pixel margin on every side reads
@@ -590,6 +593,9 @@ class OverlayConfig:
     border_width: int = 0
     #: 0 (invisible) - 1 (fully opaque). Only matters when border_width > 0.
     border_opacity: float = 0.9
+    #: Corner radius of the panel, in pixels. -1 (default) is the automatic
+    #: proportional rounding; 0 is a sharp rectangle.
+    corner_radius: int = -1
     #: Left/centre/right justification of the caption+dot-grid block within
     #: its own panel. Only visible once min_width_pct stretches the panel
     #: beyond the content's own width, and only matters when
@@ -674,6 +680,9 @@ class CalendarConfig:
     border_width: int = 0
     #: 0 (invisible) - 1 (fully opaque). Only matters when border_width > 0.
     border_opacity: float = 0.9
+    #: Corner radius of the panel, in pixels. -1 (default) is the automatic
+    #: proportional rounding; 0 is a sharp rectangle.
+    corner_radius: int = -1
     #: Thickness, in pixels, of a line separating the "today" line from the
     #: month grid below it. 0 (default) draws none.
     divider_width: int = 0
@@ -752,6 +761,9 @@ class HindiCalendarConfig:
     border_width: int = 0
     #: 0 (invisible) - 1 (fully opaque). Only matters when border_width > 0.
     border_opacity: float = 0.9
+    #: Corner radius of the panel, in pixels. -1 (default) is the automatic
+    #: proportional rounding; 0 is a sharp rectangle.
+    corner_radius: int = -1
     #: Red, green, blue, 0-255. The "today" highlight's fill.
     today_fill_color: list[int] = field(default_factory=lambda: [255, 255, 255])
     #: 0 (invisible) - 1 (fully opaque).
@@ -805,6 +817,9 @@ class ClockConfig:
     border_width: int = 0
     #: 0 (invisible) - 1 (fully opaque). Only matters when border_width > 0.
     border_opacity: float = 0.9
+    #: Corner radius of the panel, in pixels. -1 (default) is the automatic
+    #: proportional rounding; 0 is a sharp rectangle.
+    corner_radius: int = -1
     #: Left/centre/right justification of the time text within its own
     #: panel. Only visible once min_width_pct stretches the panel beyond
     #: the text's own width -- at min_width_pct 0 the panel always hugs
@@ -977,6 +992,9 @@ class NowPlayingConfig:
     border_width: int = 0
     #: 0 (invisible) - 1 (fully opaque). Only matters when border_width > 0.
     border_opacity: float = 0.9
+    #: Corner radius of the panel, in pixels. -1 (default) is the automatic
+    #: proportional rounding; 0 is a sharp rectangle.
+    corner_radius: int = -1
 
 
 @dataclass
