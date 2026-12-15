@@ -2,7 +2,8 @@
 of the screen itself (config.brand) -- not the web favicon, which lives
 under ``web/`` and is a separate, static asset.
 
-Five short cycles are built in -- the outline and the mark forming, holding
+Five hand-built cycles and, from ``brand_fx``, a hundred more made from parts
+(entrances, holds, exits, outline effects) are available.  The five are -- the outline and the mark forming, holding
 a moment, and leaving, each a different mechanic (dissolving into dots,
 printing in by scanline, popping in with a spring and zooming out, a
 glitchy slice-resolve, blurring into and out of focus). ``BrandAnimator``
@@ -27,6 +28,7 @@ from importlib import resources
 import numpy as np
 from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
+from . import brand_fx
 from .overlays import _anchor_xy, normalise_position
 
 #: Every animation style the badge knows, with the wording the settings
@@ -37,7 +39,7 @@ BRAND_STYLES: tuple[tuple[str, str], ...] = (
     ("pop", "Iris + spring pop"),
     ("glitch", "Glitch resolve"),
     ("focus", "Blur into focus"),
-)
+) + brand_fx.NEW_STYLES
 BRAND_STYLE_NAMES = tuple(name for name, _ in BRAND_STYLES)
 
 #: Frames per second the badge itself plays at -- independent of (and much
@@ -431,7 +433,8 @@ class BrandAnimator:
 
     def __init__(self, styles: list[str], size: int, opacity: float = 1.0,
                  seed: int | None = None):
-        self.styles = [s for s in styles if s in _BUILDERS] or list(BRAND_STYLE_NAMES)
+        self.styles = [s for s in styles
+                       if s in _BUILDERS or s in brand_fx.NEW_STYLE_NAMES] or list(BRAND_STYLE_NAMES)
         self.size = max(16, int(size))
         self.opacity = max(0.0, min(1.0, opacity))
         self._geo = _Geometry(self.size)
@@ -442,7 +445,11 @@ class BrandAnimator:
         self._started_at = 0.0
         self._last_idx = -1
 
-    def _frames_for(self, style: str) -> list[Image.Image]:
+    def _frames_for(self, style: str):
+        if style in brand_fx.NEW_STYLE_NAMES:
+            # Drawn a frame at a time and rebuilt on every pick (so its random
+            # parts differ each time); keeps no frames, see brand_fx.LazyFrames.
+            return brand_fx.build_cycle(style, self._geo, self._rng)
         cached = self._cache.get(style)
         if cached is None:
             cached = _BUILDERS[style](self._geo, self._rng)

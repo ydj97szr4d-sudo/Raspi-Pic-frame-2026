@@ -1022,8 +1022,9 @@ class BrandConfig:
     animated: bool = True
     #: Which animation cycles are in rotation -- one is picked at random
     #: each time the previous one finishes. Names from
-    #: gfx.brand.BRAND_STYLE_NAMES ("dots", "scanline", "pop", "glitch",
-    #: "focus"). Empty is treated the same as every style being on, so a
+    #: gfx.brand.BRAND_STYLE_NAMES: the five originals ("dots", "scanline",
+    #: "pop", "glitch", "focus") and over a hundred more built from parts in
+    #: gfx/brand_fx.py ("spin_cw", "melt", "wipe_right+blur", ...). Empty is treated the same as every style being on, so a
     #: frame mid-upgrade with a blank list still shows something rather
     #: than nothing. Only looked at when `animated` is on.
     styles: list[str] = field(default_factory=lambda: [

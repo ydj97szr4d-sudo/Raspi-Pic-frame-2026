@@ -2613,14 +2613,20 @@ function pickList(key, chosen, available, asArray, reorder) {
       ${reorder ? `<button type="button" data-move="-1" title="Move up">▲</button>
       <button type="button" data-move="1" title="Move down">▼</button>` : ""}
     </li>`).join("");
+  // A long list (the logo's hundred-odd animations) needs a way to tick or
+  // clear the lot at once.
+  const tools = known.length > 12
+    ? `<li class="pick-tools"><button type="button" class="btn" data-pick-all="1">Select all</button>
+       <button type="button" class="btn" data-pick-all="0">Select none</button></li>`
+    : "";
   return `<ol class="caption-list" data-pick-list data-key="${escapeHtml(key)}" data-kind="list"
-              data-array="${asArray ? 1 : 0}"${reorder ? " data-ordered" : ""}>${rows}</ol>`;
+              data-array="${asArray ? 1 : 0}"${reorder ? " data-ordered" : ""}>${tools}${rows}</ol>`;
 }
 
 function wirePickList(list) {
   const asArray = list.dataset.array === "1";
   const commit = () => {
-    const names = [...list.querySelectorAll("li")]
+    const names = [...list.querySelectorAll("li[data-name]")]
       .filter((li) => li.querySelector("input").checked)
       .map((li) => li.dataset.name);
     // A mat style is a string, as picframe had it; the rest are real lists.
@@ -2631,6 +2637,16 @@ function wirePickList(list) {
       "  (not yet written to the config file)";
   };
   list.onclick = (e) => {
+    const all = e.target.closest("[data-pick-all]");
+    if (all) {
+      const on = all.dataset.pickAll === "1";
+      list.querySelectorAll("li[data-name]").forEach((li) => {
+        li.querySelector("input").checked = on;
+        li.classList.toggle("on", on);
+      });
+      commit();
+      return;
+    }
     const move = e.target.closest("[data-move]");
     if (!move) return;
     const li = move.closest("li");

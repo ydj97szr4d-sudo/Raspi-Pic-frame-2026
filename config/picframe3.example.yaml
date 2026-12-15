@@ -908,6 +908,9 @@ brand:
   # On: it runs its forming/dissolving animation. Off: a plain static mark,
   # no motion. (restart)
   animated: true
-  # Which cycles are in rotation -- one is picked at random each time the
-  # previous one finishes. Empty means every style. (restart)
+  # Which animations are in rotation -- one is picked at random each time
+  # the previous one finishes. There are over a hundred: five hand-made
+  # ones, one for each entrance effect (it leaves the way it arrived), and a
+  # set that arrive one way and leave another. Use Select all to turn the
+  # lot on. Empty also means every style. (restart)
   styles: [dots, scanline, pop, glitch, focus]

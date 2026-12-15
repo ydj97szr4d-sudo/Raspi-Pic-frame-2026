@@ -503,5 +503,5 @@ The small animated maker's mark in a corner of the screen.
 | `size` | integer | `160` | Size of the mark, in real screen pixels (its longer side). *(takes effect on restart)* |
 | `opacity` | number | `0.9` | 0 (invisible) – 1 (fully opaque), applied to the whole mark. *(takes effect on restart)* |
 | `animated` | boolean | `True` | On: it runs its forming/dissolving animation. Off: a plain static mark, no motion. *(takes effect on restart)* |
-| `styles` | list of strings | `['dots', 'scanline', 'pop', 'glitch', 'focus']` | Which cycles are in rotation -- one is picked at random each time the previous one finishes. Empty means every style. *(takes effect on restart)* |
+| `styles` | list of strings | `['dots', 'scanline', 'pop', 'glitch', 'focus']` | Which animations are in rotation -- one is picked at random each time the previous one finishes. There are over a hundred: five hand-made ones, one for each entrance effect (it leaves the way it arrived), and a set that arrive one way and leave another. Use Select all to turn the lot on. Empty also means every style. *(takes effect on restart)* |
 
