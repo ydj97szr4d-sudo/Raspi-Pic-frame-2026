@@ -787,7 +787,7 @@ def _calendar_widget_image(today, font_path, size, grid_size, grid_row_gap,
 
 def _wrap_in_panel(content, pad, bg_color, bg_opacity, *,
                     border_color=None, border_width=0, border_opacity=1.0,
-                    min_width=0, justify="L"):
+                    min_width=0, justify="L", radius=None):
     """Common look shared by the calendar, clock, status and weather-
     overlay widgets: a rounded translucent panel sized to `content` plus
     `pad` on every side, with `content` composited on top. No panel at all
@@ -819,7 +819,10 @@ def _wrap_in_panel(content, pad, bg_color, bg_opacity, *,
     wide, with `content` kept aligned inside per `justify` (L/C/R) rather
     than left-packed unconditionally -- this is what makes `justify` mean
     anything at all; at the default min_width=0 the panel is always
-    exactly content-sized and justify has nothing to do."""
+    exactly content-sized and justify has nothing to do.
+
+    `radius` (None by default -- the automatic proportional radius above)
+    overrides the corner radius in pixels; 0 gives a plain sharp rectangle."""
     pad_x, pad_y = pad if isinstance(pad, (tuple, list)) else (pad, pad)
     inner_w = max(content.width, max(0, min_width - pad_x * 2))
     panel_w = inner_w + pad_x * 2
@@ -827,7 +830,9 @@ def _wrap_in_panel(content, pad, bg_color, bg_opacity, *,
     widget = Image.new("RGBA", (panel_w, panel_h), (0, 0, 0, 0))
     if bg_opacity > 0 or border_width > 0:
         panel_draw = ImageDraw.Draw(widget)
-        radius = max(8, min(60, round(min(panel_w, panel_h) * 0.28)))
+        if radius is None:
+            radius = max(8, min(60, round(min(panel_w, panel_h) * 0.28)))
+        radius = max(0, int(radius))
         if bg_opacity > 0:
             bg_alpha = round(255 * bg_opacity)
             panel_draw.rounded_rectangle(
@@ -1334,6 +1339,7 @@ DEFAULT_STATUS_SETTINGS = {
     "border_opacity": 0.9,
     "align": "L",
     "min_width_pct": 0.0,
+    "corner_radius": 0,
 }
 
 
@@ -1355,25 +1361,31 @@ def _wifi_icon(size, linked, rgba):
     """A small hand-drawn Wi-Fi glyph -- three nested arcs and a dot when
     linked, one dim arc crossed out when not. Drawn with PIL primitives
     rather than an emoji character, since the Pi's own fonts have no emoji
-    glyphs and would just show a missing-character box."""
-    img = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+    glyphs and would just show a missing-character box.
+
+    The glyph fills its `size` x `size` box from the very top (the outer arc)
+    to the very bottom (the dot), because the caller makes `size` the height
+    of a capital letter and the two must match exactly. Drawn four times over
+    and scaled down so the arcs stay smooth."""
+    scale = 4
+    big = size * scale
+    img = Image.new("RGBA", (big, big), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
-    cx, cy = size / 2, size - size / 6
-    width = max(2, round(size * 0.09))
-    dot_r = max(2, round(size * 0.06))
-    if linked:
-        for rad in (size * 0.42, size * 0.30, size * 0.18):
-            d.arc([cx - rad, cy - rad, cx + rad, cy + rad],
-                  start=215, end=325, fill=rgba, width=width)
-        d.ellipse([cx - dot_r, cy - dot_r, cx + dot_r, cy + dot_r], fill=rgba)
-    else:
-        rad = size * 0.42
-        d.arc([cx - rad, cy - rad, cx + rad, cy + rad],
-              start=215, end=325, fill=rgba, width=width)
-        d.ellipse([cx - dot_r, cy - dot_r, cx + dot_r, cy + dot_r], fill=rgba)
-        d.line([(size * 0.08, size * 0.12), (size * 0.92, size * 0.88)],
+    dot_r = max(scale + 1, round(big * 0.09))
+    width = max(scale, round(big * 0.11))
+    cx = big / 2
+    cy = big - 1 - dot_r                  # dot centre: its bottom touches the box
+    outer = cy                            # outer edge of the top arc touches y = 0
+    start, end = 232, 308                 # +-38 degrees: keeps the glyph inside the box
+    radii = (outer, outer * 0.66, outer * 0.33) if linked else (outer,)
+    for rad in radii:
+        d.arc([cx - rad, cy - rad, cx + rad, cy + rad], start=start, end=end,
               fill=rgba, width=width)
-    return img
+    d.ellipse([cx - dot_r, cy - dot_r, cx + dot_r, cy + dot_r], fill=rgba)
+    if not linked:
+        d.line([(big * 0.08, big * 0.10), (big * 0.92, big * 0.90)],
+               fill=rgba, width=width)
+    return img.resize((size, size), Image.LANCZOS)
 
 
 def _signal_bars_icon(size, percent, rgba):
@@ -1497,7 +1509,11 @@ def write_status(canvas):
     probe = ImageDraw.Draw(Image.new("RGBA", (1, 1)))
     ascent, descent = status_font.getmetrics()
     line_h = ascent + descent
-    icon_size = line_h
+    # The glyphs are exactly as tall as a capital letter of this font and sit
+    # on its baseline: getbbox("H") is measured from the same top-left origin
+    # the text is drawn at, so its top and bottom are the cap line and baseline.
+    _, cap_top, _, cap_bottom = status_font.getbbox("H")
+    icon_size = max(4, cap_bottom - cap_top)
     icon_gap = max(4, round(size * 0.3))
     row_gap = max(2, round(size * 0.3))
     text_x = icon_size + icon_gap
@@ -1513,10 +1529,11 @@ def write_status(canvas):
     for i, (icon_kind, text) in enumerate(rows):
         y = i * (line_h + row_gap)
         if icon_kind == "linked":
-            content.alpha_composite(_wifi_icon(icon_size, linked, icon_rgba), (0, y))
+            content.alpha_composite(_wifi_icon(icon_size, linked, icon_rgba),
+                                    (0, y + cap_top))
         elif icon_kind == "signal":
             content.alpha_composite(
-                _signal_bars_icon(icon_size, wifi_percent, icon_rgba), (0, y))
+                _signal_bars_icon(icon_size, wifi_percent, icon_rgba), (0, y + cap_top))
         cdraw.text((text_x, y), text, font=status_font, fill=(*text_color, text_alpha))
 
     # Same reasoning as write_clock's _trim_to_ink call: line_h above is
@@ -1529,7 +1546,8 @@ def write_status(canvas):
     min_width = round(SCREEN_W * min_width_pct / 100) if min_width_pct > 0 else 0
     widget = _wrap_in_panel(content, pad, bg_color, bg_opacity,
                             border_color=border_color, border_width=border_width,
-                            border_opacity=border_opacity, min_width=min_width, justify=align)
+                            border_opacity=border_opacity, min_width=min_width, justify=align,
+                            radius=settings.get("corner_radius", 0))
 
     x, y = _anchor_xy(settings["position"], settings["offset_pct"],
                       (widget.width, widget.height))

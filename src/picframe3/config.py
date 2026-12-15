@@ -859,6 +859,9 @@ class StatusConfig:
     #: when the strip is narrower. 0 (default) leaves the panel hugging
     #: the content, as before this existed.
     min_width_pct: float = 0.0
+    #: Corner radius of the panel, in pixels. 0 (default) is a plain sharp
+    #: rectangle.
+    corner_radius: int = 0
 
 
 @dataclass

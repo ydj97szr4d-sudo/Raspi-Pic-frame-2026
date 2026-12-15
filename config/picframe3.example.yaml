@@ -784,6 +784,9 @@ status:
   # Stretches the panel to at least this percent of the screen's width when
   # the strip is narrower. 0 leaves it hugging the content.
   min_width_pct: 0.0
+  # How rounded the panel's corners are, in pixels. 0 (default) is a sharp
+  # rectangle; 20 or so is softly rounded.
+  corner_radius: 0
 
 # A tile with the cover art and track of whatever Music Assistant is
 # playing; shown only while music plays.

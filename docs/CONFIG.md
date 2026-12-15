@@ -428,6 +428,7 @@ A small status strip -- outdoor sensor link, and more to come.
 | `border_opacity` | number | `0.9` | 0–1. Only matters when border_width > 0. |
 | `align` | string | `'L'` | Left, centre or right justification of the strip's rows within its own panel. Only visible once min_width_pct stretches the panel beyond the rows' own width. |
 | `min_width_pct` | number | `0.0` | Stretches the panel to at least this percent of the screen's width when the strip is narrower. 0 leaves it hugging the content. |
+| `corner_radius` | integer | `0` | How rounded the panel's corners are, in pixels. 0 (default) is a sharp rectangle; 20 or so is softly rounded. |
 
 ## `nowplaying`
 
