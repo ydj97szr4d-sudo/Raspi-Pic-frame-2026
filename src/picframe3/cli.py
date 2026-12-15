@@ -864,6 +864,21 @@ def cmd_enable_https(args) -> int:
     return 0
 
 
+def cmd_disable_https(args) -> int:
+    """Serve the web interface over plain http:// again."""
+    setup_logging(args.log_level or "WARNING", "", False)
+    from . import tls as tls_module
+
+    config = Config.load(args.config)
+    if tls_module.disable_https(config):
+        print(f"http.tls_cert and http.tls_key cleared in {config.source_path}")
+        print("Restart the frame, then open http://<this Pi>:"
+              f"{config.http.port}/ (the certificate files were kept).")
+    else:
+        print("HTTPS was not on; nothing changed.")
+    return 0
+
+
 def cmd_sync(args) -> int:
     """Syncthing from a terminal: where it stands, on, off, or re-align it.
 
@@ -1172,6 +1187,10 @@ def build_parser() -> argparse.ArgumentParser:
     https.add_argument("--force", action="store_true",
                        help="write a new certificate even if one is already there")
     https.set_defaults(func=cmd_enable_https)
+
+    nohttps = sub.add_parser("disable-https",
+                             help="serve the web interface over plain http:// again")
+    nohttps.set_defaults(func=cmd_disable_https)
 
     syncp = sub.add_parser("sync", help="Syncthing: status, on, off, folder")
     syncp.add_argument("action", nargs="?", default="status",

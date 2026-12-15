@@ -2260,7 +2260,12 @@ function drawHttps() {
       first time will warn that it is not trusted — that is expected for a
       device with no public domain name; accept it once (Advanced → Proceed)
       and it is remembered after that.</p>
-      <p><button class="btn" data-https="on" type="button">Generate a new certificate</button></p>`);
+      <p><button class="btn" data-https="on" type="button">Generate a new certificate</button>
+      <button class="btn" data-https="off" type="button">Turn HTTPS off</button></p>
+      <p class="muted">An iPhone will not fetch a home-screen icon from a site
+      whose certificate it does not trust, so a shortcut added over a
+      self-signed HTTPS address gets a letter tile instead of the frame's
+      mark. Turning HTTPS off serves this page over plain http:// again.</p>`);
   } else {
     rows.push(`<p class="muted">Off — this page is served over plain http://.
       Switching this on writes a self-signed certificate for this frame and
@@ -2270,22 +2275,25 @@ function drawHttps() {
   }
   box.innerHTML = `<div class="panel">${rows.join("")}</div>`;
   box.querySelectorAll("[data-https]").forEach((el) => {
-    el.onclick = () => httpsAction(el, certSet);
+    el.onclick = () => httpsAction(el, certSet, el.dataset.https === "off");
   });
 }
 
-async function httpsAction(el, force) {
+async function httpsAction(el, force, off = false) {
   el.disabled = true;
   const label = el.textContent;
-  el.textContent = "Writing a certificate…";
+  el.textContent = off ? "Turning HTTPS off…" : "Writing a certificate…";
   try {
-    const result = await api("/api/http/enable-https", {
+    const result = await api(off ? "/api/http/disable-https" : "/api/http/enable-https", {
       method: "POST", body: JSON.stringify({ force }) });
     await loadSettings();   // picks up the new tls_cert/tls_key and redraws
     if (openJob === "http") {
+      const where = off
+        ? `<code>http://${escapeHtml(location.hostname)}:${escapeHtml(String(result.port))}/</code>`
+        : `<code>${escapeHtml(result.url)}</code>`;
       $("#sheet-extra").insertAdjacentHTML("afterbegin",
         `<div class="panel"><p><strong>Done.</strong> Restart the frame, then
-         open <code>${escapeHtml(result.url)}</code>.</p></div>`);
+         open ${where}.</p></div>`);
     }
   } catch (err) {
     el.textContent = "That did not work";

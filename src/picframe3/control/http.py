@@ -740,6 +740,23 @@ class HttpServer:
                 "url": f"https://{result.lan_ip or result.hostname}:{self.app.config.http.port}/",
             }
 
+        # The other half of the button above: plain http:// again. An iPhone
+        # will not fetch a home-screen icon from a site whose certificate it
+        # does not trust, so a self-signed frame gets a letter tile instead of
+        # its own mark -- turning HTTPS off is the way back.
+        @api.post("/api/http/disable-https", dependencies=guard)
+        async def disable_https(body: dict | None = None):
+            for key in ("http.tls_cert", "http.tls_key"):
+                self.app.bus.submit(Command(Action.SET_CONFIG,
+                                            {"key": key, "value": ""}, source="http"))
+            await asyncio.sleep(0.2)
+            self.app.save_config()
+            return {
+                "ok": True,
+                "port": self.app.config.http.port,
+                "url": "",
+            }
+
         # -- syncthing -------------------------------------------------
         # Syncthing is another program with its own web interface, and this is
         # not an attempt to reimplement it: it is the four things somebody

@@ -87,3 +87,19 @@ def enable_https(config: Config, force: bool = False) -> TlsResult:
     config.save()
     return TlsResult(ok=True, cert_path=cert_path, key_path=key_path,
                      hostname=hostname, lan_ip=lan_ip, wrote=wrote)
+
+
+def disable_https(config: Config) -> bool:
+    """Stop serving over https:// by clearing ``http.tls_cert``/``tls_key``.
+
+    The certificate files are left where they are, so switching HTTPS back on
+    reuses them instead of making the phone trust a new one. Saves the config;
+    the frame needs a restart to start answering over plain http:// again.
+    Returns whether anything changed.
+    """
+    changed = bool(config.http.tls_cert or config.http.tls_key)
+    config.http.tls_cert = ""
+    config.http.tls_key = ""
+    if changed:
+        config.save()
+    return changed
