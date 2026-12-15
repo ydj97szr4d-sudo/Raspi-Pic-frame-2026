@@ -976,6 +976,8 @@ def cmd_uninstall(args) -> int:
         SYNC_ON_UNIT,
         SYNC_POLKIT_RULE,
         UDEV_RULE,
+        BACKUP_TIMER,
+        BACKUP_UNIT,
         UPDATE_HELPER,
         UPDATE_POLKIT_RULE,
         UPDATE_UNIT,
@@ -1015,6 +1017,14 @@ def cmd_uninstall(args) -> int:
         say("removed the Syncthing switch (the units, the helper and the "
             "polkit rule). Syncthing itself, its folders and its pairings "
             "were left alone.")
+
+    run_root(["systemctl", "disable", "--now", f"picframe3-backup@{user}.timer"])
+    backup_files = [path for path in (BACKUP_TIMER, BACKUP_UNIT) if os.path.exists(path)]
+    if backup_files:
+        run_root(["rm", "-f", *backup_files])
+        run_root(["systemctl", "daemon-reload"])
+        say("removed the nightly backup timer. Your saved backup repository "
+            "and passphrase file were left alone.")
 
     update_files = [path for path in (UPDATE_POLKIT_RULE, UPDATE_UNIT, UPDATE_HELPER)
                     if os.path.exists(path)]
@@ -1066,6 +1076,18 @@ def _remove_samba_block(conf, begin, end, run_root, say, write_as_root) -> None:
         run_root(["systemctl", "restart", "smbd"])
     else:
         say(f"could not edit {conf}; the picframe3 share is still in it")
+
+
+def cmd_backup(args) -> int:
+    from .backup import dispatch_backup
+
+    return dispatch_backup(args)
+
+
+def cmd_restore(args) -> int:
+    from .backup import dispatch_restore
+
+    return dispatch_restore(args)
 
 
 def cmd_migrate(args) -> int:
@@ -1175,6 +1197,16 @@ def build_parser() -> argparse.ArgumentParser:
     wiz.add_argument("--venv-bin", help="bin/ directory of the virtual environment, "
                                         "used in the systemd unit")
     wiz.set_defaults(func=cmd_setup)
+
+    from .backup import add_arguments as _backup_args, add_restore_arguments as _restore_args
+
+    bk = sub.add_parser("backup", help="encrypted backup of settings and state to a "
+                                       "private repo: setup, run, status")
+    _backup_args(bk)
+    bk.set_defaults(func=cmd_backup)
+    rs = sub.add_parser("restore", help="restore a backup onto a fresh card")
+    _restore_args(rs)
+    rs.set_defaults(func=cmd_restore)
 
     sub.add_parser("uninstall", help="stop and remove the systemd service") \
         .set_defaults(func=cmd_uninstall)

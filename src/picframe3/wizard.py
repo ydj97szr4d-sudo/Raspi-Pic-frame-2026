@@ -47,6 +47,8 @@ SYNC_OFF_UNIT = "/etc/systemd/system/picframe3-syncthing-off@.service"
 UPDATE_POLKIT_RULE = "/etc/polkit-1/rules.d/65-picframe3-update.rules"
 UPDATE_HELPER = "/usr/local/lib/picframe3/update-helper"
 UPDATE_UNIT = "/etc/systemd/system/picframe3-update@.service"
+BACKUP_UNIT = "/etc/systemd/system/picframe3-backup@.service"
+BACKUP_TIMER = "/etc/systemd/system/picframe3-backup@.timer"
 SAMBA_CONF = "/etc/samba/smb.conf"
 SAMBA_BEGIN = "# >>> picframe3 >>>"
 SAMBA_END = "# <<< picframe3 <<<"
@@ -433,6 +435,7 @@ def setup_syncthing(config: Config, user: str) -> bool:
 
     install_sync_support(user)
     install_update_support(user)
+    install_backup_support(user)
 
     if shutil.which("syncthing") is None:
         say("   Installing Syncthing \u2014 a minute or two\u2026")
@@ -876,6 +879,7 @@ def install_service(user: str, venv_bin: Path | None) -> bool:
     install_power_rule(user)
     install_sync_support(user)
     install_update_support(user)
+    install_backup_support(user)
     return True
 
 
@@ -1113,6 +1117,26 @@ def install_update_support(user: str) -> bool:
             say(f"{YELLOW}   ! Could not write {UPDATE_POLKIT_RULE}; the Update "
                 f"button will not work (run update.sh from a terminal).{RESET}")
             ok = False
+    return ok
+
+
+def install_backup_support(user: str) -> bool:
+    """Install the nightly encrypted-backup timer for ``user``.
+
+    Harmless until ``picframe3 backup setup`` names a repository: the job
+    exits quietly when there is none.  Installed by every setup run, like the
+    update support, so an existing frame gets it on its next update.
+    """
+    ok = True
+    if not write_as_root(packaged("picframe3-backup@.service"), BACKUP_UNIT):
+        say(f"{YELLOW}   ! Could not write {BACKUP_UNIT}{RESET}")
+        ok = False
+    if not write_as_root(packaged("picframe3-backup@.timer"), BACKUP_TIMER):
+        say(f"{YELLOW}   ! Could not write {BACKUP_TIMER}{RESET}")
+        ok = False
+    if ok and shutil.which("systemctl"):
+        run_root(["systemctl", "daemon-reload"])
+        run_root(["systemctl", "enable", "--now", f"picframe3-backup@{user}.timer"])
     return ok
 
 
@@ -1404,6 +1428,7 @@ def run(config_path: str | None = None, *, venv_bin: str | None = None,
         install_power_rule(user)
         install_sync_support(user)
         install_update_support(user)
+        install_backup_support(user)
         install_date_languages(config)
         if shutil.which("systemctl") and Path("/run/systemd/system").exists():
             if write_service_unit(user, Path(venv_bin) if venv_bin else None):

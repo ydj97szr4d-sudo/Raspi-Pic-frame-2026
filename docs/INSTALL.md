@@ -357,6 +357,50 @@ photographs are left exactly where they are; delete
 
 ---
 
+## If the memory card dies
+
+The code is on GitHub and the photographs are on the external drive. What
+lives only on the card is the *state*: your settings (and the passwords and
+API keys in them), the photo index with its play counts and recentre points,
+and the Syncthing pairing. `picframe3 backup` keeps an **encrypted** copy of
+that in a **private** GitHub repository every night. It holds no photographs,
+and it is unreadable without your passphrase. Only the latest snapshot is
+kept, so the repository stays small.
+
+Not included: photographs, the edit originals and the deleted-pictures folder
+(point `library.edit_backup_folder` and `library.deleted_folder` at the
+external drive if you want them to survive the card), the Wi-Fi password
+(type it into Raspberry Pi Imager) and SSH private keys.
+
+### Set it up once
+
+1. Create an empty **private** repository on GitHub.
+2. On the Pi: `picframe3 backup setup --repo https://github.com/you/name.git`.
+   Choose a passphrase (write it down: nobody can recover it) and copy the
+   key it prints.
+3. In the repository: Settings → Deploy keys → Add deploy key, paste the key
+   and tick **Allow write access**.
+4. `picframe3 backup run` to make the first backup. After that a timer does
+   it every night at about 03:40; `picframe3 backup status` shows the last one.
+
+### Restoring onto a new card
+
+1. Write the card with Raspberry Pi Imager: same username, hostname, SSH on,
+   and your Wi-Fi name and password. Boot it, plug the drive and the sensors
+   back in, and SSH in.
+2. `sudo apt-get install -y git gnupg`, then clone this repository and `cd`
+   into it.
+3. `python3 src/picframe3/backup.py restore --repo https://github.com/you/name.git --apply-system`
+   GitHub asks for your username and, as the password, a fine-grained personal
+   access token with read access to the backup repository. Then enter the
+   passphrase. This puts back your settings, the index and Syncthing, and adds
+   the drive's `/etc/fstab` line and your HDMI settings (it only adds what is
+   missing).
+4. `bash packaging/update.sh`. Because the settings are already there it asks
+   nothing, installs the frame and the companion services, and starts them.
+5. `sudo reboot` (the HDMI settings apply at boot). Then
+   `picframe3 backup setup` once more to register the new Pi's deploy key.
+
 ## Which Raspberry Pi
 
 **Pi 4, 400 or 5.** picframe3 renders with OpenGL ES 3, which Mesa's `v3d`

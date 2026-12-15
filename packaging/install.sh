@@ -151,6 +151,7 @@ OPTIONAL_PACKAGES=(
   gstreamer1.0-plugins-base gstreamer1.0-plugins-good
   gstreamer1.0-libav gstreamer1.0-alsa      # …and video playback
   locales                                   # dates in the owner's language
+  gnupg git openssh-client                  # the encrypted nightly backup
 )
 PACKAGES=("${REQUIRED_PACKAGES[@]}" "${OPTIONAL_PACKAGES[@]}")
 if command -v apt-get >/dev/null; then

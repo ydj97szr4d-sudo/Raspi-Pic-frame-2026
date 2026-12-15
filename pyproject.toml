@@ -100,6 +100,8 @@ packages = ["src/picframe3"]
 "packaging/65-picframe3-update.rules" = "picframe3/data/65-picframe3-update.rules"
 "packaging/picframe3-update@.service" = "picframe3/data/picframe3-update@.service"
 "packaging/update-helper.sh" = "picframe3/data/update-helper.sh"
+"packaging/picframe3-backup@.service" = "picframe3/data/picframe3-backup@.service"
+"packaging/picframe3-backup@.timer" = "picframe3/data/picframe3-backup@.timer"
 
 [tool.hatch.build.targets.sdist]
 include = ["src", "packaging", "config", "docs", "tests", "tools", "README.md",
